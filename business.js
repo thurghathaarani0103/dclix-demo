@@ -1,8 +1,6 @@
 // Everything brought over from the onboarding prototype. Loaded after app.js.
 const TEAMS = ["Technical Support", "Usage", "Onboarding", "Subscription"];
 Object.entries({
-  1: "Create / verify club account|Verify package & payment|Verify club requirements|Collect student data|Explain what to prepare",
-  2: "Configure club settings|Upload / import student data|Check data accuracy|Set up branches, plans, features|Prepare training materials|Update progress in system|Provide technical support during setup|Coordinate with onboarding team|Answer club questions",
   4: "Ensure club starts using D-Clix|Check first attendance / payment|Provide guidance and support",
   6: "Monitor usage and adoption|Prevent inactivity",
   7: "Handle issues / feedback",
@@ -39,8 +37,7 @@ function merge() {
   add(8, "Elite Judo Club", "Judo", "Melaka", "Siti Aminah", 60);
   ["Wushu", "Muay Thai", "Judo"].forEach((s) => SPORTS.includes(s) || SPORTS.push(s));
   const tick = (c, items) => c && items.forEach((t) => { const i = CHECKS[c.stage].indexOf(t); if (i >= 0 && !c.done.includes(i)) c.done.push(i); });
-  tick(abc, ["Verify package & payment"]);
-  tick(S.clubs.find((c) => c.name == "Dragon Wushu Centre"), ["Set up branches, plans, features"]);
+  tick(abc, ["Club Login Credentials Created"]);
   if (abc && !abc.notes.some((n) => n.who == "Aaron")) {
     abc.notes.push(
       { who: "Nurul Hazirah", at: "25 Sep 2026, 10:30 AM", text: "Contacted PIC. Payment confirmed. Club ready for onboarding." },
@@ -174,8 +171,8 @@ const STEPS = ["Registration", ...QUEUES];
 const ticked = (c, t) => c.done.includes(CHECKS[c.stage].indexOf(t));
 const pstat = (c) =>
   c.stage == 0 ? STEPS[0]
-    : c.stage == 1 ? (ticked(c, "Verify package & payment") ? STEPS[2] : STEPS[1])
-    : c.stage == 2 ? (ticked(c, "Set up branches, plans, features") ? STEPS[4] : STEPS[3])
+    : c.stage == 1 ? (ticked(c, "Club Login Credentials Created") ? STEPS[2] : STEPS[1])
+    : c.stage == 2 ? (c.training ? STEPS[4] : STEPS[3])
     : c.stage < 8 ? STEPS[5] : STEPS[6];
 
 function clubList(q) {
@@ -193,13 +190,14 @@ function clubList(q) {
 function clubPage() {
   const c = club(ui.sel), at = STEPS.indexOf(pstat(c)), items = CHECKS[c.stage];
   const next = items.find((t, i) => !c.done.includes(i));
+
   const history = (l) => l.slice().reverse().map((h) => `<p><small class="empty">${h.d}</small><br>${esc(h.x)}</p>`).join("");
   const steps = `<div class="box track"><ol>${STEPS.map((n, i) => `<li class="${i < at || at == 6 ? "done" : i == at ? "now" : "todo"}"><button><i>${i < at || at == 6 ? "✓" : i + 1}</i><span>${n}</span></button></li>`).join("")}</ol></div>`;
   const body = [
     () => two(
       card("Club Information", clubInfo(c)),
-      card("Onboarding Checklist", items.map((t, i) => `<label class="chk"><input type="checkbox" data-c="${i}" ${c.done.includes(i) ? "checked" : ""}><span>${t}</span></label>`).join("")),
-      card("Pending Action", `<p><b>${next || "All tasks completed"}</b></p><p>Assigned to ${esc(c.staff)}<br>Due ${c.task ? fmt(c.task.due) : "-"}</p>${c.stage == 0 ? btn("Assign staff", "assign", c.id, "pri") : c.stage < 8 ? btn("Move to next stage", "advance", c.id, "pri") : ""}<h4>Remarks / Activity Log</h4>${history(c.log.slice(-4))}`),
+      card(STAGES[c.stage] + " Checklist", c.stage == 3 ? completed(c) : checklist(c)),
+      card("Pending Action", `<p><b>${next || "All tasks completed"}</b></p><p>Assigned to ${esc(c.staff)}<br>Due ${c.task ? fmt(c.task.due) : "-"}</p>${c.stage == 0 ? btn("Assign staff", "assign", c.id, "pri") : c.stage > 2 && c.stage < 8 ? btn("Move to next stage", "advance", c.id, "pri") : ""}<h4>Remarks / Activity Log</h4>${history(c.log.slice(-4))}`),
     ),
     () => card("Comments", `<p>${btn("+ Add comment", "note", c.id, "pri")}</p>${comments(c)}`),
     () => card("History", history(c.log) || "<p>No history yet.</p>"),
@@ -215,6 +213,12 @@ A.clubpage = (id) => { ui.sel = id; ui.view = "Club"; ui.tab = 0; };
 const crmRender = render;
 render = () => {
   if (S.v != 2) merge();
+  if (S.ob != 1) {
+    S.clubs.forEach((c) => {
+      if (c.stage >= 1 && c.stage <= 3) (c.done = []), (c.dates = {});
+    });
+    S.ob = 1;
+  }
   if (BIZ.includes(ui.view)) ui.view = "Dashboard";
   crmRender();
   const v = ui.view, main = $("main");

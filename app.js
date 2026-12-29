@@ -14,15 +14,26 @@ const STAGES = [
 ];
 const CHECKS = [
   "Mark deal as Won|Confirm club details|Assign onboarding staff",
-  "Review club information (from D-Clix)|Review sales handover (requirements, notes)|Contact club representative (WhatsApp / call)|Confirm onboarding requirements|Arrange training date & time|Schedule training invitation|Confirm onboarding date",
-  "Conduct system training|Guide club on key features|Assist with app installation and account setup|Record training outcome",
-  "Confirm onboarding tasks completed|Record completion date and remarks|Assign club to CS staff",
+  "Club Login Credentials Created|WhatsApp Group Created|Send Training Time Template|Send Student Data Information Message|Send Basic Setup Information Message",
+  "Export Student Data|Send Registration Link|Collect Club Social Media Information|Complete All Setup",
+  "", // Onboarding Completed has no checklist
   "Contact club after onboarding|Confirm system access & login|Check initial student registration|Identify support or training needs|Agree on next follow-up and action",
   "Encourage active usage|Monitor student registrations|Check app downloads and transactions (FPX/manual)|Follow up if usage is low",
   "Review registration and usage trends|Identify inactive or declining clubs|Monitor payment activity|Flag clubs that need attention",
   "Manage support requests|Follow up on unresolved issues|Arrange additional training|Maintain regular engagement",
   "Meets active criteria|Continue periodic engagement|Create subscription renewal follow-up",
-].map((s) => s.split("|"));
+].map((s) => (s ? s.split("|") : []));
+const HINTS = {
+  "Club Login Credentials Created": "Create the club's D-Clix login credentials.",
+  "WhatsApp Group Created": "Create a WhatsApp group with the club representative and relevant staff.",
+  "Send Training Time Template": "Send a template message to propose and confirm training date and time.",
+  "Send Student Data Information Message": "Send a request student data information message to the club (e.g. Excel/CSV).",
+  "Send Basic Setup Information Message": "Send a basic setup information message to the club (e.g. account access, initial configuration, key setup steps).",
+  "Export Student Data": "Export and prepare the student data received from the club.",
+  "Send Registration Link": "Send the D-Clix registration link to the club (for student registration).",
+  "Collect Club Social Media Information": "Obtain the club's social media details (e.g. Facebook, Instagram, TikTok, YouTube) for collaboration.",
+  "Complete All Setup": "Complete the required club account and system setup (e.g. grading, classes, fees, access and other configurations).",
+};
 const NEXT = [
   "Assign staff",
   "Contact club",
@@ -418,6 +429,16 @@ const stepper = (s, c) => {
     return `<li class="${state}">${btn(`<i>${i < at ? "✓" : i + 1}</i><span>${i ? n : "Sales Win"}</span><small>${i < at ? "Completed" : i == at ? "Ongoing" : "Not started"}</small>`, "go", i ? n : "Sales Handover")}</li>`;
   }).join("")}</ol></div>`;
 };
+const checklist = (c) =>
+  CHECKS[c.stage]
+    .map((x, i) => {
+      const on = c.done.includes(i),
+        ordered = c.stage == 1 || c.stage == 2,
+        locked = ordered && (on ? c.done.includes(i + 1) : i > 0 && !c.done.includes(i - 1));
+      return `<label class="chk"><input type="checkbox" data-c="${i}" ${on ? "checked" : ""} ${locked ? "disabled" : ""}><span>${x}${HINTS[x] ? `<br><small class="empty">${HINTS[x]}</small>` : ""}</span>${on ? `<em>✓ ${fmt(c.dates?.[i] || day(TODAY, -3))}</em>` : "<i>–</i>"}</label>`;
+    })
+    .join("");
+const completed = () => `<h4>Onboarding Completed</h4>`;
 function inspector(c) {
   const list = CHECKS[c.stage],
     pc = Math.round((c.done.length / list.length) * 100),
@@ -432,7 +453,9 @@ function inspector(c) {
   ];
   if (ui.tab >= tabs.length) ui.tab = 0;
   const body = [
-    `<p class="between"><b>${c.stage == 4 ? "Initial Follow-up Checklist" : c.stage == 1 ? "Onboarding Preparation" : STAGES[c.stage] + " Checklist"}</b><b>${c.done.length} / ${list.length} Completed</b></p><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${pc}%"></i></div><b>${pc}%</b></div>${list.map((x, i) => `<label class="chk"><input type="checkbox" data-c="${i}" ${c.done.includes(i) ? "checked" : ""}><span>${x}</span>${c.done.includes(i) ? `<em>✓ ${fmt(c.dates?.[i] || day(TODAY, -3))}</em>` : "<i>–</i>"}</label>`).join("")}`,
+    c.stage == 3
+      ? completed(c)
+      : `<p class="between"><b>${c.stage == 4 ? "Initial Follow-up Checklist" : STAGES[c.stage] + " Checklist"}</b><b>${c.done.length} / ${list.length} Completed</b></p><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${pc}%"></i></div><b>${pc}%</b></div>${checklist(c)}`,
     typeof trainingTab == "function" ? trainingTab(c) : "",
     `<p>${btn("+ Add comment", "note", c.id, "pri")}</p>${comments(c)}`,
     (c.task
@@ -446,16 +469,13 @@ function inspector(c) {
     `<div class="info"><p><span>Segment</span>${c.sport}</p><p><span>Assigned to</span>${esc(c.staff)}</p><p><span>Health</span>${HEALTH[c.health]}</p></div>${clubInfo(c)}<h4>Reschedule history</h4>${c.moves.map((m) => `<p>${m.from} to ${m.to}: ${esc(m.why)}</p>`).join("") || "<p>None.</p>"}`,
     `<div class="info"><p><span>Students</span>${c.students}</p><p><span>App downloads</span>${c.downloads}</p><p><span>Revenue</span>RM ${c.revenue}</p><p><span>FPX share</span>${c.fpx}%</p></div>`,
   ][ui.tab];
+  // Stages 1 and 2 move on by themselves when the checklist is finished
   const main =
-    c.stage == 1
-      ? "<span>Start Onboarding<br><small>(Move to In Progress)</small></span>"
-      : c.stage == 2
-        ? "Mark Training Completed"
-        : c.stage == 3
-          ? "Complete Handover"
-          : c.stage < 8
-            ? "Update Progress"
-            : "";
+    c.stage == 3
+      ? "Hand over to Customer Success"
+      : c.stage > 3 && c.stage < 8
+        ? "Update Progress"
+        : "";
   return `<div class="box"><div class="between"><div class="row"><span class="tile">${ic("bank", 30)}</span><div><h3>${esc(c.name)}</h3>Club ID: ${c.code || c.id}</div></div></div><div class="tabs">${tabs.map((t, i) => btn(t, "tab", i, ui.tab == i ? "on" : "")).join("")}</div>${body}
  ${cs && c.task ? `<div class="next"><div class="row">${ic("cal", 28)}<div>Next Follow-up<br><b>${fmt(c.task.follow || c.task.due)}</b></div></div><div class="row">${ic("ok", 28)}<div>Next Action<br><b>${c.stage == 4 && c.code ? "Check system usage & feature adoption" : esc(c.task.title)}</b></div></div></div>` : ""}
  <div class="actions">${main ? btn(ic(cs ? "ok" : "screen") + main, "advance", c.id, "pri") : ""}${btn(ic("cal") + (cs ? "Add Activity" : "+ Add Activity"), "activity", c.id)}${btn(ic("clip") + "Add Comment", "note", c.id)}</div></div>`;
@@ -745,15 +765,19 @@ const task = (c, title, days) =>
 function advance(c) {
   const next = c.stage + 1;
   if (c.stage == 4) S.csDone++;
-  if (c.task) {
+  // The follow-up task made at completion carries over to Customer Success
+  const keep = c.stage == 3 && c.task?.title == "Initial Follow-up";
+  if (c.task && !keep) {
     S.done++;
     c.task = null;
   }
   c.stage = next;
   c.done = [];
+  c.dates = {};
+  if (next == 3) c.completed = TODAY;
   log(c, "Moved to " + STAGES[next]);
-  if (S.set.auto)
-    task(c, next == 4 ? "Initial Follow-up" : NEXT[next], S.set.sla[next]);
+  if (S.set.auto && !keep)
+    task(c, next == 3 || next == 4 ? "Initial Follow-up" : NEXT[next], S.set.sla[next == 3 ? 4 : next]);
   if (S.set.alerts)
     S.notes.unshift({ x: c.name + " moved to " + STAGES[next], id: c.id });
   ui.sel = c.id;
@@ -818,7 +842,9 @@ const A = {
     }
     const c = club(id),
       go = () => advance(c);
-    c.done.length < CHECKS[c.stage].length && c.stage > 1
+    if ((c.stage == 1 || c.stage == 2) && c.done.length < CHECKS[c.stage].length)
+      return toast("Finish the checklist first");
+    c.done.length < CHECKS[c.stage].length && c.stage > 3
       ? modal(
           "Checklist not complete",
           `<p>${CHECKS[c.stage].length - c.done.length} items are open. Save to move on anyway.</p>`,
@@ -1094,8 +1120,10 @@ document.addEventListener("change", (e) => {
       i = +d.c;
     (c.dates = c.dates || {})[i] = TODAY;
     c.done = v ? [...c.done, i] : c.done.filter((x) => x != i);
-    log(c, (v ? "Checked: " : "Unchecked: ") + CHECKS[c.stage][i]);
+    log(c, (v ? "Checked: " : "Unchecked: ") + CHECKS[c.stage][i] + " (" + c.staff + ")");
     toast("Checklist saved");
+    if ((c.stage == 1 || c.stage == 2) && c.done.length == CHECKS[c.stage].length)
+      advance(c);
   } else if (t.id == "imp") {
     t.files[0]?.text().then((x) => {
       try {

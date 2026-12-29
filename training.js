@@ -23,7 +23,7 @@ function trainingTab(c) {
   const timeline = card("Training Timeline", `<p><b>Training scheduled</b><br>${when} (${t.method})</p>${t.sent ? `<p><b>Invitation sent</b><br>${t.sent.at} (WhatsApp, ${t.sent.id})</p>` : ""}${t.outcome ? `<p><b>${esc(t.outcome)}</b><br>${esc(t.remarks)}</p>` : ""}`);
   let result = "";
   if (t.outcome == "Completed Successfully")
-    result = card("Training Completed", c.stage < 4 ? `<p>Ready to hand over this club.</p>${btn("Handover to Customer Success", "thandover", c.id, "pri")}` : "<p>Handed over to Customer Success.</p>");
+    result = card("Training Completed", c.stage < 3 ? "<p>Finish the onboarding checklist before handover.</p>" : c.stage == 3 ? `<p>Ready to hand over this club.</p>${btn("Handover to Customer Success", "thandover", c.id, "pri")}` : "<p>Handed over to Customer Success.</p>");
   else if (open) result = card("Record Training Outcome", t.sent ? btn("Update Training Outcome", "toutcome", c.id, "pri") : "<p>Send the invitation first.</p>");
   return details + invite + result + timeline + '<p class="empty"><small>Demo only: Google Calendar is not connected. WhatsApp messages are sent by you from WhatsApp.</small></p>';
 }
@@ -65,23 +65,11 @@ A.toutcome = (id) =>
   modal("Update Training Outcome", pick("outcome", "Training outcome", ["Completed Successfully", "Needs Follow-up Session", "Club Did Not Attend"]) + inp("remarks", "Remarks"), (f) => {
     const c = club(id);
     Object.assign(c.training, f);
-    if (f.outcome == "Completed Successfully") {
-      const list = CHECKS[c.stage];
-      list.forEach((x, i) => {
-        if (/^(Conduct system training|Record training outcome)$/.test(x) && !c.done.includes(i)) c.done.push(i);
-      });
-    }
     log(c, `Training outcome: ${f.outcome}. ${f.remarks}`);
     toast("Outcome saved");
   });
 A.thandover = (id) => {
-  const c = club(id);
-  const go = () => {
-    while (c.stage < 4) advance(c);
-    ui.tab = 0;
-  };
-  const left = CHECKS[c.stage].length - c.done.length;
-  if (c.stage < 3 && left > 0) modal("Checklist not complete", `<p>${left} checklist items are still open. Save to hand over anyway.</p>`, go);
-  else go();
+  advance(club(id));
+  ui.tab = 0;
 };
 render();
