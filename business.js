@@ -111,6 +111,32 @@ S.clubs.forEach((c) => c.phone == "012-000 " + c.id.slice(4) && delete c.phone);
 const clubInfo = (c) => {
   return `<div class="info">${[["Club owner", c.pic || "—"], ["Phone", phoneOf(c)], ["Email", "club@example.com"], ["State", c.state || "—"], ["Students", c.students], ["Plan", "Basic (sample)"], ["Subscription", c.sub || "—"], ["Expiry date", c.expiry ? fmt(c.expiry) : "—"]].map(([k, v]) => `<p><span>${k}</span>${esc(v)}</p>`).join("")}</div>`;
 };
+// Club Details tab. Values nobody has typed in yet are made-up samples, like the phone number.
+const CITY = { Johor: "Johor Bahru", Kedah: "Alor Setar", Kelantan: "Kota Bharu", Melaka: "Melaka City", "Negeri Sembilan": "Seremban", Pahang: "Kuantan", Penang: "George Town", "Pulau Pinang": "George Town", Perak: "Ipoh", Perlis: "Kangar", Sabah: "Kota Kinabalu", Sarawak: "Kuching", Selangor: "Shah Alam", Terengganu: "Kuala Terengganu", "Kuala Lumpur": "Kuala Lumpur" };
+function detailsOf(c) {
+  const city = c.city || CITY[c.state] || "";
+  return { city, address: city ? `No. 12, Jalan Utama, ${city}, ${c.state}` : "", salesBy: "Syafiq", winDate: "2026-12-01", source: "Direct Outreach", email: "club@example.com", plan: "Basic (Sample)", ...c.info, expiry: c.expiry || "" };
+}
+function clubDetails(c) {
+  const d = detailsOf(c);
+  const rows = (list) => list.map(([k, v, extra = ""]) => `<p><span>${k}</span><b>${esc(v || "—")}</b>${extra}</p>`).join("");
+  const box = (icon, title, list, badge = "") => `<section class="box cd"><h4>${ic(icon)} ${title}${badge}</h4>${rows(list)}</section>`;
+  const link = (href, label) => `<a href="${esc(href)}" target="_blank" rel="noopener">${label}</a>`;
+  const phone = (c.phone || "").replace(/\D/g, "");
+  const calls = phone ? link("https://wa.me/" + phone.replace(/^0/, "60"), "WhatsApp") + link("tel:" + c.phone, "Call") : "";
+  return `<p class="cd-edit">${btn("Edit Club Details", "editdetails", c.id)}</p><div class="cd-grid"><div>${box("bank", "Club Information", [["Club Name", c.name], ["Club ID", c.code || c.id, btn("Copy", "copyid", c.code || c.id)], ["Club Type / Discipline", c.sport], ["State", c.state], ["City / District", d.city], ["Club Address", d.address]])}${box("screen", "D-Clix Account Information", [["Subscription Plan", d.plan], ["Subscription Status", d.expiry && d.expiry < TODAY ? "Expired" : "Active"], ["Expiry Date", d.expiry && fmt(d.expiry)]])}</div><div>${box("hand", "Sales Information", [["Sales By", d.salesBy], ["Sales Win Date", d.winDate && fmt(d.winDate)], ["Sales Source", d.source]], ' <span class="b">✓ Sales Win</span>')}${box("people", "Contact Information", [["Club Owner / PIC", c.pic], ["Contact Number", phoneOf(c), calls], ["Email Address", d.email, link("mailto:" + d.email, "Email")]])}</div></div>${c.moves.length ? `<h4>Reschedule history</h4>${c.moves.map((m) => `<p>${m.from} to ${m.to}: ${esc(m.why)}</p>`).join("")}` : ""}`;
+}
+A.copyid = (id) => navigator.clipboard.writeText(id).then(() => toast("Club ID copied"), () => toast("Could not copy"));
+A.editdetails = (id) => {
+  const c = club(id), d = detailsOf(c);
+  const field = (n, l, v, t = "text") => inp(n, l, t, v || "").replace(" required", "");
+  modal("Edit " + esc(c.name), pick("sport", "Club type / discipline", SPORTS.includes(c.sport) ? SPORTS : [c.sport, ...SPORTS], c.sport) + field("state", "State", c.state) + field("city", "City / District", d.city) + field("address", "Club address", d.address) + field("plan", "Subscription plan", d.plan) + field("expiry", "Expiry date", d.expiry, "date") + field("salesBy", "Sales by", d.salesBy) + field("winDate", "Sales win date", d.winDate, "date") + field("source", "Sales source", d.source) + field("pic", "Club owner / PIC", c.pic) + field("phone", "Contact number", c.phone, "tel") + field("email", "Email address", d.email, "email"), ({ sport, state, pic, phone, expiry, ...info }) => {
+    Object.assign(c, { sport, state, pic, phone, expiry: expiry || undefined, info });
+    log(c, "Club details updated");
+    toast("Club details saved");
+  });
+};
+
 function comments(c) {
   c.notes = c.notes.map((n) => (typeof n == "string" ? { who: "SH", at: "", text: n } : n));
   return c.notes.map((n, i) => `<div class="box"><b>${esc(n.who)}</b> <small class="empty">${n.at}</small><p>${esc(n.text)}</p>${(n.re || []).map((r) => `<p class="empty">↳ ${esc(r)}</p>`).join("")}${(n.as || []).map((a) => `<p><span class="b">${a.team}</span> ${esc(a.remark)}${a.file ? `<br><small>Attachment: ${esc(a.file)}</small>` : ""}${a.img ? `<br><img src="${a.img}" alt="Attachment" style="max-width:100%">` : ""}</p>`).join("")}<p class="row">${btn("Assign to team", "assignteam", i)}${btn("Reply", "reply", i)}</p></div>`).join("") || "<p>No comments yet.</p>";
@@ -270,9 +296,10 @@ function clubPage() {
     ),
     () => card("Comments", `<p>${btn("+ Add comment", "note", c.id, "pri")}</p>${comments(c)}`),
     () => card("History", history(c.log) || "<p>No history yet.</p>"),
+    () => clubDetails(c),
   ];
-  if (ui.tab > 2) ui.tab = 0;
-  return `<p>${btn("‹ Back to Club List", "go", "Clubs")}</p><h3>${esc(c.name)} <span class="b">${pstat(c)}</span></h3><p class="empty">${c.sport} | ${esc(c.state || "—")} | ${c.code || c.id}</p>${steps}<p class="row">${["Overview", "Comment", "History"].map((t, i) => btn(t, "tab", i, ui.tab == i ? "pri" : "")).join("")}</p>${body[ui.tab]()}`;
+  if (ui.tab > 3) ui.tab = 0;
+  return `<p>${btn("‹ Back to Club List", "go", "Clubs")}</p><h3>${esc(c.name)} <span class="b">${pstat(c)}</span></h3><p class="empty">${c.sport} | ${esc(c.state || "—")} | ${c.code || c.id}</p>${steps}<p class="row">${["Overview", "Comment", "History", "Club Details"].map((t, i) => btn(t, "tab", i, ui.tab == i ? "pri" : "")).join("")}</p>${body[ui.tab]()}`;
 }
 PAGES.Clubs = clubList;
 PAGES["Social Media"] = socialList;

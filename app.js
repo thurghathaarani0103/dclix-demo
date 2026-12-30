@@ -442,7 +442,7 @@ function inspector(c) {
         .reverse()
         .map((l) => `<p><small class="empty">${fmt(l.d)}</small><br>${l.type ? l.type + ": " : ""}${esc(l.x)}</p>`)
         .join("") || "<p>No history yet.</p>"),
-    `<div class="info"><p><span>Martial art</span>${c.sport}</p><p><span>Assigned to</span>${esc(c.staff)}</p><p><span>Health</span>${HEALTH[c.health]}</p></div>${clubInfo(c)}<h4>Reschedule history</h4>${c.moves.map((m) => `<p>${m.from} to ${m.to}: ${esc(m.why)}</p>`).join("") || "<p>None.</p>"}`,
+    clubDetails(c),
     `<div class="info"><p><span>Students</span>${c.students}</p><p><span>App downloads</span>${c.downloads}</p><p><span>Revenue</span>RM ${c.revenue}</p><p><span>FPX share</span>${c.fpx}%</p></div>`,
   ][ui.tab];
   // Stages 1 and 2 need a finished checklist before they can move on

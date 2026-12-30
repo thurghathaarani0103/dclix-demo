@@ -675,3 +675,13 @@ button.d-sum{display:flex;flex-direction:column;align-items:center;border:0;bord
 .dash .d-link{border:1px solid var(--l);background:var(--s)}
 .dash th{font-size:13px}.d-month{border-radius:6px}
 .dash th,.dash td{padding:7px 4px}.dash .d-rate .bar{width:36px}.dash .d-pill{min-width:26px}
+
+/* Club Details tab */
+.cd-edit{text-align:right}
+.cd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;align-items:start}
+.cd h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding:10px;background:var(--s2);border-radius:6px;color:var(--ac)}
+.cd h4 .b{margin-left:auto}
+.cd p{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:9px 4px;border-bottom:1px solid var(--l)}
+.cd p span{flex:0 0 130px;color:var(--m)}
+.cd p b{flex:1;min-width:120px;font-weight:500;overflow-wrap:anywhere}
+.cd a{color:var(--ac);font-weight:600}
