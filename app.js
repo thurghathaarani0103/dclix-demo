@@ -875,6 +875,7 @@ const A = {
   advance: (id) => {
     const c = club(id),
       go = () => advance(c);
+    if (!worksOn(c.stage)) return toast("Only the team for this stage can move this club");
     if ((c.stage == 1 || c.stage == 2) && c.done.length < CHECKS[c.stage].length)
       return toast("Finish the checklist first");
     if (!trained(c)) return toast(NEED_TRAINING);
@@ -1042,7 +1043,7 @@ const A = {
     const t = S.clubs.filter((c) => c.task);
     const stats = [["Open tasks", t.length], ["Due today", t.filter((c) => stat(c) == "Today").length], ["Overdue", t.filter((c) => stat(c) == "Overdue").length], ["Completed", S.done]];
     const row = (k, v) => `<div class="between line"><span>${k}</span><b>${v}</b></div>`;
-    modal("My profile", `<div class="who"><span class="avatar">SH</span><div><b>SH</b><span>Demo account</span></div></div>
+    modal("My profile", `<div class="who"><span class="avatar">${esc(me().name.slice(0, 2).toUpperCase())}</span><div><b>${esc(me().name)}</b><span>${me().role}</span></div></div>
       <h4>Team work summary</h4>${stats.map(([k, v]) => row(k, v)).join("")}
       <h4>Preferences</h4>${row("Theme", `<span class="seg">${["light", "dark", "system"].map((x) => btn(x[0].toUpperCase() + x.slice(1), "pt", x, S.set.theme == x ? "on" : "")).join("")}</span>`)}${row("In-app alerts", S.set.alerts ? "On" : "Off")}${row("Digest", S.set.digest)}
       <p class="row">${btn("View notifications", "bell")}${btn("Open Settings", "settings", "", "pri")}</p>`);
@@ -1149,6 +1150,8 @@ document.addEventListener("change", (e) => {
   } else if (d.sla) {
     S.set.sla[d.sla] = Math.max(1, +v || 1);
     toast("SLA saved");
+  } else if (d.c && !worksOn(club(ui.sel).stage)) {
+    toast("Only the team for this stage can change its checklist");
   } else if (d.c && club(ui.sel).stage >= 4) {
     setStatus(club(ui.sel), +d.c, v ? "Completed" : "Pending");
   } else if (d.c) {

@@ -216,22 +216,81 @@ Object.assign(A, {
   logout: () => sessionStorage.removeItem("dclix-user"),
 });
 
+// Roles. Accounts live in this browser only and the checks run in the page, so this is not real security.
+const TEAM_ROLES = ["Customer Success", "Onboarding"];
+const ADMIN = { id: "staff", name: "Admin", role: "Admin" };
+const LOGINS = { Admin: "Admin login", "Customer Success": "Customer Success login", Onboarding: "Onboarding staff login" };
+const me = () => {
+  const id = sessionStorage.getItem("dclix-user");
+  return id == ADMIN.id ? ADMIN : (S.users || []).find((u) => u.id == id);
+};
+const hashPass = async (id, p) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id + ":" + p))), (b) => b.toString(16).padStart(2, "0")).join("");
+const worksOn = (stage) => me()?.role == "Admin" || (me()?.role == "Onboarding") == stage < 4;
+const allowed = (v) => {
+  const role = me()?.role;
+  if (!role || role == "Admin") return true;
+  const own = role == "Onboarding" ? ["Sales Handover", STAGES[1], STAGES[2], "Training Schedule", STAGES[3]] : STAGES.slice(4);
+  return ["Dashboard", "Task", "Clubs", "Social Media", "Club", "WhatsApp", "Email", ...own].includes(v);
+};
+
+PAGES["Register Officials"] = () => {
+  const rows = (S.users || []).map((u) => [esc(u.name), esc(u.id), u.role, btn("Change role", "roleuser", u.id) + " " + btn("Remove", "deluser", u.id)]);
+  return `<p>${btn("+ Register staff", "adduser", "", "pri")}</p><div class="box">${list(["Name", "Login ID", "Role", ""], rows)}</div><p class="empty">Accounts are saved in this browser only, so staff can log in on this device only.</p>`;
+};
+Object.assign(A, {
+  adduser: () =>
+    modal("Register staff", inp("name", "Full name") + inp("id", "Login ID") + inp("pass", "Passcode (at least 6 characters)", "password") + pick("role", "Role", TEAM_ROLES), async (f) => {
+      const id = f.id.trim().toLowerCase(), name = f.name.trim();
+      if (!id || !name || f.pass.length < 6) return toast("Not saved: fill in every field, passcode at least 6 characters");
+      if (id == ADMIN.id || (S.users || []).some((u) => u.id == id)) return toast("Not saved: that Login ID is taken");
+      const hash = await hashPass(id, f.pass);
+      (S.users ||= []).push({ id, name, role: f.role, hash });
+      render();
+      toast("Staff registered");
+    }),
+  roleuser: (id) => {
+    const u = S.users.find((x) => x.id == id);
+    modal("Role for " + esc(u.name), pick("role", "Role", TEAM_ROLES, u.role), (f) => {
+      u.role = f.role;
+      toast("Role saved");
+    });
+  },
+  deluser: (id) =>
+    modal("Remove staff", `<p>Remove the account "${esc(id)}"? Select Save to confirm.</p>`, () => {
+      S.users = S.users.filter((u) => u.id != id);
+      toast("Account removed");
+    }),
+});
+
 // Demo login carried over from the prototype. It runs in the browser only, so it is not real security.
 function gate() {
   let el = $("#login");
-  if (sessionStorage.getItem("dclix-user")) return el?.remove();
+  if (me()) return el?.remove();
   if (el) return;
-  document.body.insertAdjacentHTML("beforeend", '<div id="login"><section class="lg-side"><div class="lg-logo"><img src="logo.png" alt=""><div><b>D-Clix</b><span>Club Management</span></div></div><div><h1>Every club,<br>on track</h1><p>See each club\'s stage, next action and follow-up date in one place.</p><div class="belt" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></section><section class="lg-main"><form><h2>Log in</h2><p class="hint">Demo prototype. Log in with staff / staff123</p><label for="lu">Login ID</label><input id="lu" name="u" autocomplete="username" required><label for="lp">Passcode</label><div class="pw"><input id="lp" name="p" type="password" autocomplete="current-password" required><button type="button" id="show">Show</button></div><p id="bad" role="alert"></p><button class="go">Log in</button><p class="hint">Trouble signing in? Call <a href="tel:+60378041412">+603-7804 1412</a></p></form></section></div>');
+  document.body.insertAdjacentHTML("beforeend", '<div id="login"><section class="lg-side"><div class="lg-logo"><img src="logo.png" alt=""><div><b>D-Clix</b><span>Club Management</span></div></div><div><h1>Every club,<br>on track</h1><p>See each club\'s stage, next action and follow-up date in one place.</p><div class="belt" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></section><section class="lg-main"><form><h2>Admin login</h2><p class="hint">Demo prototype. Admin: staff / staff123</p><label for="lr">Login as</label><select id="lr" name="r"></select><label for="lu">Login ID</label><input id="lu" name="u" autocomplete="username" required><label for="lp">Passcode</label><div class="pw"><input id="lp" name="p" type="password" autocomplete="current-password" required><button type="button" id="show">Show</button></div><p id="bad" role="alert"></p><button class="go">Log in</button><p class="hint">Trouble signing in? Call <a href="tel:+60378041412">+603-7804 1412</a></p></form></section></div>');
+  $("#lr").innerHTML = Object.entries(LOGINS).map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+  $("#lr").onchange = (e) => {
+    $("#login h2").textContent = LOGINS[e.target.value];
+    $("#login .hint").hidden = e.target.value != "Admin";
+    $("#bad").textContent = "";
+  };
   $("#show").onclick = (e) => {
     const i = $("#lp"), hidden = i.type == "password";
     i.type = hidden ? "text" : "password";
     e.target.textContent = hidden ? "Hide" : "Show";
   };
-  $("#login form").onsubmit = (e) => {
+  $("#login form").onsubmit = async (e) => {
     e.preventDefault();
-    const { u, p } = Object.fromEntries(new FormData(e.target));
-    if (u.trim().toLowerCase() != "staff" || p != "staff123") return ($("#bad").textContent = "Wrong login ID or passcode.");
-    sessionStorage.setItem("dclix-user", "staff");
+    const { r, u, p } = Object.fromEntries(new FormData(e.target)), id = u.trim().toLowerCase();
+    let ok = r == "Admin" && id == ADMIN.id && p == "staff123";
+    if (r != "Admin") {
+      const user = (S.users || []).find((x) => x.id == id && x.role == r);
+      ok = !!user && user.hash == (await hashPass(id, p));
+    }
+    if (!ok) return ($("#bad").textContent = "Wrong login ID, passcode or login type.");
+    sessionStorage.setItem("dclix-user", id);
+    ui.view = "Dashboard";
+    ui.detail = false;
     render();
   };
 }
@@ -453,6 +512,7 @@ render = () => {
     if (c.stage == 8 && !c.done.length && c.log.some((l) => l.x.startsWith(CHECKS[8].at(-1) + ": Completed")))
       c.done = CHECKS[8].map((x, i) => i);
   });
+  if (!allowed(ui.view)) ui.view = "Dashboard";
   crmRender();
   const v = ui.view, main = $("main");
   let head = main.querySelector("header");
@@ -460,12 +520,17 @@ render = () => {
   head = main.querySelector("header");
   if (v == "Reports") main.insertAdjacentHTML("beforeend", card("Download reports (CSV)", `<p class="row">${btn("Club report", "csv")}${Object.keys(REPORTS).map((n) => btn(n + " report", "report", n)).join("")}</p>`));
   const clubs = $('nav [data-v="Clubs"]');
-  $("nav").insertAdjacentHTML("beforeend", `<div class="userbar">${btn('<span class="avatar">SH</span><span><b>SH</b><small>Demo account</small></span>', "profile", "", "me")}${btn("Log out", "logout", "", "out")}</div>`);
+  $("nav").insertAdjacentHTML("beforeend", `<div class="userbar">${btn(`<span class="avatar">${esc((me()?.name || "").slice(0, 2).toUpperCase())}</span><span><b>${esc(me()?.name || "")}</b><small>${me()?.role || ""}</small></span>`, "profile", "", "me")}${btn("Log out", "logout", "", "out")}</div>`);
   // Clubs is a dropdown, like Onboarding
   const subs = [["Club List", "Clubs"], ["Social Media", "Social Media"]];
   clubs.outerHTML =
     btn(`${ic("bank")}Clubs<span class="ch">${ui.open.Clubs ? "⌃" : "⌄"}</span>`, "group", "Clubs") +
     (ui.open.Clubs ? subs.map(([t, go]) => btn(t, "go", go, "sub" + (v == go ? " on" : ""))).join("") : "");
+  if (me()?.role == "Admin") $('nav [data-v="Settings"]').insertAdjacentHTML("beforebegin", btn(ic("people") + "Register Officials", "go", "Register Officials", v == "Register Officials" ? "on" : ""));
+  // hide the menu entries this role cannot open
+  document.querySelectorAll('nav [data-a="go"]').forEach((b) => allowed(b.dataset.v) || b.remove());
+  const otherTeam = { Onboarding: "Customer Success", "Customer Success": "Onboarding" }[me()?.role];
+  if (otherTeam) $(`nav [data-a="group"][data-v="${otherTeam}"]`)?.remove();
   if (v == "Settings") main.insertAdjacentHTML("beforeend", checklistEditor());
   if (v == "Club") head.querySelector("h2").textContent = "Clubs";
   gate();
