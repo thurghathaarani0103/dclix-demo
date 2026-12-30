@@ -234,8 +234,19 @@ const perf = (a) =>
     }),
   );
 // Dashboard: CS work tracking
+// Sample totals for the previous month (demo data keeps no monthly history)
+const PREV = { total: 25, onboarding: 8, success: 11, active: 2 };
+const monthName = (m) => new Date(m + "-01").toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+const monthPick = () => {
+  const [y, m] = TODAY.split("-").map(Number);
+  const list = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(y, m - 1 - i, 1)).toISOString().slice(0, 7));
+  ui.month = list.includes(ui.month) ? ui.month : list[0];
+  return `<label class="d-month">${ic("cal", 18)}${sel("month", list.map((x) => [x, monthName(x)]))}</label>`;
+};
+const head = (icon, title, note, action = "") =>
+  `<div class="d-head">${ic(icon, 30)}<div><h3>${title}</h3>${note ? `<p>${note}</p>` : ""}</div>${action}</div>`;
 function dash() {
-  const month = ui.month || TODAY.slice(0, 7), total = S.clubs.length;
+  const month = ui.month || TODAY.slice(0, 7), total = S.clubs.length, now = month == TODAY.slice(0, 7);
   const at = (from, to) => S.clubs.filter((c) => c.stage >= from && c.stage <= to).length;
   const pct = (n, of) => Math.round((n / (of || 1)) * 100);
   const logs = S.clubs.flatMap((c) => c.log.map((l) => ({ ...l, c })));
@@ -245,49 +256,68 @@ function dash() {
   const tasks = S.clubs.filter((c) => c.task);
   const groups = [["Pending", (c) => c.task.due > TODAY && stat(c) != "Overdue"], ["Due Today", (c) => stat(c) == "Today"], ["Overdue", (c) => stat(c) == "Overdue"]];
 
-  const kpis = [["bank", "Total Clubs", total, "All stages"], ["clip", "Onboarding Clubs", at(1, 3), "Pending, In Progress, Completed"], ["people", "Customer Success Clubs", at(4, 7), "Initial Follow-up to Engagement & Support"], ["cup", "Active Clubs", at(8, 8), "Reached the final stage"]]
-    .map(([icon, name, n, note], i) => `<div class="d-kpi c${i}">${ic(icon, 34)}<div><b>${n}</b>${name}<small>${note}</small></div></div>`).join("");
+  const [y, m] = month.split("-").map(Number);
+  const before = monthName(new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7));
+  // The change badge only shows for the current month, the one the club counts describe
+  const change = (n, p) => {
+    const d = ((n - p) / p) * 100;
+    return now ? `<em class="${d < 0 ? "down" : ""}">${d < 0 ? "↓" : "↑"} ${d > 0 ? "+" : ""}${d.toFixed(1)}%<small>vs ${before}</small></em>` : "";
+  };
+  const kpis = [["bank", "Total Clubs", total, "", PREV.total], ["clip", "Onboarding Clubs", at(1, 3), "(Pending, In Progress, Completed)", PREV.onboarding], ["people", "Customer Success Clubs", at(4, 7), "(Initial Follow-up to Engagement & Support)", PREV.success], ["cup", "Active Clubs", at(8, 8), "", PREV.active]]
+    .map(([icon, name, n, note, p], i) => `<div class="d-kpi c${i}">${ic(icon, 40)}<div><b>${n}</b><span>${name}</span>${note ? `<small>${note}</small>` : ""}</div>${change(n, p)}</div>`).join("");
 
   const icons = ["hand", "clip", "screen", "ok", "head", "screen", "chart", "head", "cup"];
   const byPct = ui.jm == "pct";
   const journey = STAGES.map((n, i) => {
-    const count = at(i, i), share = pct(count, total) + "%";
-    return btn(`${ic(icons[i], 28)}<span>${i ? n : "Sales Won"}</span><b>${byPct ? share : count}</b><small>(${byPct ? count + " clubs" : share})</small>`, "go", i ? n : "Sales Handover", `d-step c${i == 8 ? 3 : i > 3 && i < 7 ? 2 : 0}`);
+    const count = at(i, i), share = ((count / (total || 1)) * 100).toFixed(1) + "%";
+    const name = i ? (i == 8 ? "Active Club" : n) : "Sales Won";
+    return btn(`${ic(icons[i], 34)}<span>${name}</span><b>${byPct ? share : count}</b><small>(${byPct ? count + " clubs" : share})</small>`, "go", i ? n : "Sales Handover", `d-step c${i == 8 ? 3 : i > 3 && i < 7 ? 2 : 0}`);
   }).join("");
 
+  const sumIcons = ["glass", "cal", "warn", "ok"];
   const summary = [...groups.map(([n, f]) => [n, tasks.filter(f).length]), ["Completed", completed.length]]
-    .map(([n, v], i) => btn(`<b>${v}</b>${n}`, "tf", n, `d-sum c${[0, 2, 1, 3][i]}`)).join("");
+    .map(([n, v], i) => btn(`${ic(sumIcons[i], 28)}<b>${v}</b>${n}`, "tf", n, `d-sum c${[0, 2, 4, 3][i]}`)).join("");
 
   // Running totals for each day of the chosen month, up to today
-  const [y, m] = month.split("-").map(Number);
-  const days = month == TODAY.slice(0, 7) ? +TODAY.slice(8) : new Date(y, m, 0).getDate();
+  const days = now ? +TODAY.slice(8) : new Date(y, m, 0).getDate();
   const running = (list) => Array.from({ length: days }, (_, d) => list.filter((l) => +l.d.slice(8) <= d + 1).length);
-  const series = [[running(completed), "var(--ac)"], [running(created), "#2563eb"]];
-  const max = Math.max(1, ...series.flatMap(([v]) => v));
-  const px = (d) => 30 + (d * 350) / Math.max(1, days - 1), py = (v) => 130 - (v / max) * 115;
-  const chart = `<svg viewBox="0 0 410 150" width="100%" role="img" aria-label="Tasks completed and created">${[0, 0.5, 1].map((f) => `<line x1="30" x2="380" y1="${py(max * f)}" y2="${py(max * f)}" stroke="var(--l)"/><text x="4" y="${py(max * f) + 4}" font-size="10" fill="var(--m)">${Math.round(max * f)}</text>`).join("")}${series.map(([v, colour]) => `<polyline points="${v.map((n, d) => px(d) + "," + py(n)).join(" ")}" fill="none" stroke="${colour}" stroke-width="2.5"/><text x="385" y="${py(v.at(-1) || 0) + 4}" font-size="11" font-weight="700" fill="${colour}">${v.at(-1) || 0}</text>`).join("")}${[1, Math.ceil(days / 2), days].map((d) => `<text x="${px(d - 1)}" y="147" font-size="10" text-anchor="middle" fill="var(--m)">${d}</text>`).join("")}</svg>`;
+  const series = [[running(created), "#2563eb"], [running(completed), "#7c3aed"]];
+  const max = Math.max(1, Math.ceil(Math.max(...series.flatMap(([v]) => v)) / 4)) * 4;
+  const px = (d) => 34 + (d * 440) / Math.max(1, days - 1), py = (v) => 150 - (v / max) * 135;
+  const ends = series.map(([v]) => py(v.at(-1)));
+  if (Math.abs(ends[0] - ends[1]) < 22) {
+    const mid = (ends[0] + ends[1]) / 2, up = ends[0] < ends[1] ? 0 : 1;
+    ends[up] = mid - 11;
+    ends[1 - up] = mid + 11;
+  }
+  const chart = `<svg viewBox="0 0 530 172" width="100%" role="img" aria-label="Running total of tasks completed and created">${[0, 1, 2, 3, 4].map((i) => `<line x1="34" x2="474" y1="${py((max * i) / 4)}" y2="${py((max * i) / 4)}" stroke="var(--l)"/><text x="6" y="${py((max * i) / 4) + 4}" font-size="11" fill="var(--m)">${(max * i) / 4}</text>`).join("")}${series.map(([v, colour], s) => {
+    const pts = v.map((n, d) => px(d) + "," + py(n)).join(" ");
+    return `<polygon points="${px(0)},150 ${pts} ${px(days - 1)},150" fill="${colour}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${colour}" stroke-width="2.5"/>${v.map((n, d) => (d % 3 && d != days - 1 ? "" : `<circle cx="${px(d)}" cy="${py(n)}" r="3" fill="var(--s)" stroke="${colour}" stroke-width="2"/>`)).join("")}<rect x="484" y="${ends[s] - 10}" width="42" height="20" rx="5" fill="${colour}"/><text x="505" y="${ends[s] + 4}" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">${v.at(-1)}</text>`;
+  }).join("")}${Array.from({ length: days }, (_, d) => d).filter((d) => d % 3 == 0).map((d) => `<text x="${px(d)}" y="168" font-size="11" text-anchor="middle" fill="var(--m)">${d + 1} ${monthName(month).slice(0, 3)}</text>`).join("")}</svg>`;
 
-  const staffRows = S.staff.map((name) => {
+  const staffRows = S.staff.map((name, i) => {
     const open = tasks.filter((c) => c.staff == name), done = completed.filter((l) => l.c.staff == name).length;
     const assigned = open.length + done, rate = pct(done, assigned);
-    return `<tr><td><span class="d-av">${esc(name.slice(0, 2).toUpperCase())}</span> ${esc(name)}<td>${assigned}${groups.map(([, f]) => `<td>${open.filter(f).length}`).join("")}<td>${done}<td>${rate}%<div class="bar"><i style="width:${rate}%"></i></div>`;
+    return `<tr><td><span class="d-av a${i % 4}">${esc(name.slice(0, 2).toUpperCase())}</span> ${esc(name)}<td>${assigned}${groups.map(([, f], j) => `<td><span class="d-pill c${[0, 2, 4][j]}">${open.filter(f).length}</span>`).join("")}<td><span class="d-pill c3">${done}</span><td><div class="d-rate">${rate}%<div class="bar"><i style="width:${rate}%"></i></div></div>`;
   });
 
   const recent = recentActivities().slice(0, 4).map(activityRow).join("");
-  return `<p class="row"><label class="row">Month <input type="month" data-f="month" value="${month}"></label></p>
-  <div class="d-kpis">${kpis}</div>
-  <div class="box"><div class="between"><h3>Club Journey <span class="b">Total ${total} Clubs</span></h3><div class="seg">${btn("# Clubs", "jm", "n", byPct ? "" : "on")}${btn("% of Total", "jm", "pct", byPct ? "on" : "")}</div></div><div class="d-journey">${journey}</div></div>
-  <div class="d-two"><div class="box"><h3>Staff Task Summary</h3><p class="empty">All tasks across onboarding and customer success.</p><div class="d-sums">${summary}</div></div>
-  <div class="box"><h3>Task Trend</h3><p class="empty"><span style="color:var(--ac)">● Completed</span> &nbsp; <span style="color:#2563eb">● Created</span></p>${chart}</div></div>
-  <div class="d-two"><div class="box"><div class="between"><h3>Staff Performance</h3>${btn("View Details →", "go", "Reports")}</div><div style="overflow-x:auto">${table(["Staff", "Assigned", "Pending", "Due Today", "Overdue", "Completed", "Completion"], staffRows)}</div></div>
-  <div class="box"><div class="between"><h3>Recent Activities</h3>${btn("View All →", "activities")}</div>${recent || '<p class="empty">No activities yet.</p>'}</div></div>`;
+  const legend = `<span class="d-legend"><span style="color:#7c3aed">● Completed</span><span style="color:#2563eb">● Created</span></span>`;
+  return `<div class="dash"><div class="d-kpis">${kpis}</div>
+  <div class="box">${head("search", `Club Journey <span class="d-total">Total ${total} Clubs</span>`, "", `<div class="seg">${btn("# Clubs", "jm", "n", byPct ? "" : "on")}${btn("% of Total", "jm", "pct", byPct ? "on" : "")}</div>`)}<div class="d-journey">${journey}</div></div>
+  <div class="d-two"><div class="box">${head("clip", "Staff Task Summary", "All tasks across onboarding and customer success.")}<div class="d-sums">${summary}</div></div>
+  <div class="box"><div class="d-head"><div><h3>Task Trend <small>(${now ? "This Month" : monthName(month)})</small></h3></div>${legend}</div>${chart}</div></div>
+  <div class="d-two"><div class="box">${head("people", "Staff Performance", "Task summary and completion rate by staff member.", btn("View Details →", "go", "Reports", "d-link"))}<div style="overflow-x:auto">${table(["Staff", "Assigned", "Pending", "Due Today", "Overdue", "Completed", "Completion"], staffRows)}</div></div>
+  <div class="box">${head("clock", "Recent Activities", "Latest activities recorded in the CRM.", btn("View All →", "activities", "", "d-link"))}${recent || '<p class="empty">No activities yet.</p>'}</div></div></div>`;
 }
 const recentActivities = () =>
   S.clubs
     .flatMap((c) => c.log.filter((l) => !/^(Task created|Club registered|Checked|Unchecked)/.test(l.x)).map((l) => ({ ...l, c })))
     .sort((a, b) => b.d.localeCompare(a.d));
-const activityRow = (l) =>
-  `<div class="d-act"><div><b>${esc(l.type ? l.type + ": " + l.x : l.x)}</b><small class="empty">${esc(l.c.name)} by ${esc(l.c.staff)}</small></div><small>${l.d == TODAY ? "Today" : fmt(l.d)}</small></div>`;
+const activityRow = (l) => {
+  const icon = /training/i.test(l.x) ? "screen" : l.type == "Call" ? "head" : /completed/i.test(l.x) ? "ok" : "chart";
+  return `<div class="d-act"><i>${ic(icon, 18)}</i><div><b>${esc(l.type ? l.type + ": " + l.x : l.x)}</b><small>${esc(l.c.name)} by ${esc(l.c.staff)}</small></div><small>${l.d == TODAY ? "Today" : fmt(l.d)}</small></div>`;
+};
 // Data dashboard: not shown yet
 function dataDash() {
   const a = filtered(),
@@ -347,6 +377,10 @@ const P = {
   cup: "M8 4h8v6a4 4 0 01-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v5M8 20h8",
   people:
     "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M2 20c0-7 14-7 14 0M17 5a3 3 0 010 6M18 14c3 1 4 3 4 6",
+  glass: "M6 3h12M6 21h12M7 3c0 6 10 6 10 9s-10 3-10 9M17 3c0 6-10 6-10 9s10 3 10 9",
+  search: "M10 3a7 7 0 100 14 7 7 0 000-14M15 15l6 6",
+  clock: "M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l4 2",
+  bell: "M6 17V10a6 6 0 0112 0v7l2 1H4zM10 21h4",
   cal: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
   warn: "M12 3l10 18H2zM12 10v5M12 18v.5",
   check: "M4 13l5 5L20 6",
@@ -666,7 +700,7 @@ function render() {
                 ? reports()
                 : settings();
   $("main").innerHTML =
-    `<header><div class="title">${i > 0 ? `<div class="crumb">${i < 4 ? "Onboarding" : "‹ Customer Success"} › ${v}</div>` : ""}<h2>${v}</h2>${i == 1 ? "Clubs won by Sales, pending preparation and onboarding." : i == 4 ? "Follow up with clubs after onboarding to ensure successful adoption." : ""}</div><div class="seg" role="group" aria-label="Theme">${["light","dark","system"].map(t=>btn(t[0].toUpperCase()+t.slice(1),"setTheme",t,S.set.theme==t?"on":"")).join("")}</div>${btn("Alerts <sup>"+unread+"</sup>","bell")}</header>${body}`;
+    `<header><div class="title">${i > 0 ? `<div class="crumb">${i < 4 ? "Onboarding" : "‹ Customer Success"} › ${v}</div>` : ""}<h2>${v}</h2>${v == "Dashboard" ? "Club journey, tasks and team performance overview." : ""}${i == 1 ? "Clubs won by Sales, pending preparation and onboarding." : i == 4 ? "Follow up with clubs after onboarding to ensure successful adoption." : ""}</div>${v == "Dashboard" ? monthPick() : ""}<div class="seg" role="group" aria-label="Theme">${["light","dark","system"].map(t=>btn(t[0].toUpperCase()+t.slice(1),"setTheme",t,S.set.theme==t?"on":"")).join("")}</div>${btn("Alerts <sup>"+unread+"</sup>","bell")}</header>${body}`;
   save();
 }
 function modal(title, html, ok) {
