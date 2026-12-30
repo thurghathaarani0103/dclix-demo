@@ -64,7 +64,9 @@ A.delcheck = (i) => {
 
 const csEntry = (c, i) => (c.cs || {})[i] || { s: c.done.includes(i) ? "Completed" : "Pending" };
 const csTotal = (c) => CHECKS[c.stage].filter((x, i) => c.stage < 4 || csEntry(c, i).s != "Not Required").length;
+const activated = (c) => c.stage == 8 && CHECKS[8].every((x, i) => ["Completed", "Not Required"].includes(csEntry(c, i).s));
 function csChecklist(c) {
+  if (activated(c)) return `<div class="empty-state">${ic("cup", 40)}<p><b>Club is activated</b></p><p>The checklist is complete. Use Add Activity for any follow-up. Earlier remarks are in History.</p></div>`;
   return CHECKS[c.stage].map((x, i) => {
     const e = csEntry(c, i), conditional = CONDITIONAL[c.stage + ":" + i];
     return `<div class="chk"><input type="checkbox" aria-label="${x}" data-c="${i}" ${e.s == "Completed" ? "checked" : ""}><span>${x}${conditional ? ' <span class="b">Conditional</span>' : ""}<br><small class="empty">${hintOf(c.stage, i)}</small>${e.note ? `<br><small>${e.s == "Not Required" ? "Not required: " : ""}${esc(e.note)}</small>` : ""}</span>${e.s == "Completed" ? `<em>✓ ${fmt(c.dates?.[i] || day(TODAY, -3))}</em>${btn("Remark", "remark", i)}` : conditional ? btn(e.s == "Not Required" ? "Undo" : "Not required", "notreq", i) : "<i>–</i>"}</div>`;
@@ -329,7 +331,7 @@ const priority = (c) => c.task.priority || (c.health ? "High" : c.stage >= 7 ? "
 function taskRows() {
   const q = ui.q.toLowerCase();
   const open = S.clubs.filter((c) => c.task).map((c) => ({ c, title: c.task.title, due: c.task.due, pri: priority(c), left: daysLeft(c.task.due) }));
-  const done = S.clubs.flatMap((c) => c.log.filter((l) => l.x.startsWith("Task completed") && l.d.slice(0, 7) == TODAY.slice(0, 7)).map((l) => ({ c, title: l.x.replace("Task completed: ", ""), due: l.d, done: true })));
+  const done = S.clubs.flatMap((c) => c.log.filter((l) => l.x.startsWith("Task completed") && l.d.slice(0, 7) == TODAY.slice(0, 7)).map((l) => ({ c, title: l.x.replace("Task completed: ", ""), due: l.d, left: daysLeft(l.d), done: true })));
   const match = (r) => (!q || (r.c.name + " " + r.c.id).toLowerCase().includes(q)) && (ui.fs === undefined || ui.fs === "" || r.c.stage == ui.fs) && (!ui.fp || r.pri == ui.fp) && (!ui.ft || r.title == ui.ft) && (!ui.from || r.due >= ui.from) && (!ui.to || r.due <= ui.to);
   const tabs = {
     "My Tasks": open,
@@ -341,7 +343,7 @@ function taskRows() {
   const tab = tabs[ui.tt] ? ui.tt : "My Tasks";
   return { open, tabs, tab, rows: tabs[tab].filter(match).sort((a, b) => a.due.localeCompare(b.due)) };
 }
-const leftLabel = (r) => r.done ? "—" : stat(r.c) == "Overdue" ? `<span class="b Overdue">Overdue${r.left < 0 ? ` (${-r.left} day${r.left < -1 ? "s" : ""})` : ""}</span>` : r.left == 0 ? '<span class="b Today">Due Today</span>' : `<span class="b">${r.left} day${r.left > 1 ? "s" : ""}</span>`;
+const leftLabel = (r) => r.done ? (r.left == 0 ? "Today" : r.left == -1 ? "Yesterday" : `${-r.left} days ago`) : stat(r.c) == "Overdue" ? `<span class="b Overdue">Overdue${r.left < 0 ? ` (${-r.left} day${r.left < -1 ? "s" : ""})` : ""}</span>` : r.left == 0 ? '<span class="b Today">Due Today</span>' : `<span class="b">${r.left} day${r.left > 1 ? "s" : ""}</span>`;
 PAGES.Task = () => {
   const { open, tabs, tab, rows } = taskRows();
   const pages = Math.max(1, Math.ceil(rows.length / 8));
@@ -353,8 +355,8 @@ PAGES.Task = () => {
     `<p class="row">${Object.entries(tabs).map(([t, r]) => btn(`${t} (${r.length})`, "tt", t, t == tab ? "pri" : "")).join("")}</p>
     <div class="box"><p class="row" style="flex-wrap:wrap"><input data-f="q" placeholder="Search club name or club ID..." value="${esc(ui.q)}">${sel("fs", STAGES.map((n, i) => [i, n]), "Stage: All")}${sel("fp", ["High", "Medium", "Low"], "Priority: All")}${sel("ft", [...new Set(tabs[tab].map((r) => r.title))], "Task Type: All")}${date("from", "From")}${date("to", "To")}${btn("Clear", "tclear")}${btn("Export", "texport")}${btn("+ Create Task", "newtask", "", "pri")}${tab == "Completed" ? "" : btn("Complete selected", "tdone")}</p>
     <div style="overflow-x:auto">${table(
-      ['<input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll(\'[data-pick]\').forEach((x) => (x.checked = this.checked))">', "Club Name", "Current Stage", "Task / Next Action", tab == "Completed" ? "Completed On" : "Due Date", "Days Left", "Priority", "Status", "Action"],
-      rows.slice(from, from + 8).map((r) => `<tr><td>${r.done ? "" : `<input type="checkbox" data-pick="${r.c.id}" aria-label="Select ${esc(r.c.name)}">`}<td><b>${esc(r.c.name)}</b><br><small class="empty">${r.c.id}</small><td><span class="b">${STAGES[r.c.stage]}</span><td>${esc(r.title)}<td>${fmt(r.due)}<td>${leftLabel(r)}<td>${r.pri ? `<span class="b ${r.pri == "High" ? "Overdue" : ""}">${r.pri}</span>` : "—"}<td><span class="b">${r.done ? "Completed" : "Pending"}</span><td style="white-space:nowrap">${btn("Update", "open", r.c.id, "pri")}${r.done ? "" : " " + btn("⋮", "tmore", r.c.id)}`),
+      ['<input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll(\'[data-pick]\').forEach((x) => (x.checked = this.checked))">', "Club Name", "Current Stage", "Task / Next Action", tab == "Completed" ? "Completed On" : "Due Date", tab == "Completed" ? "Completed" : "Days Left", tab == "Completed" ? "Assigned To" : "Priority", "Status", "Action"],
+      rows.slice(from, from + 8).map((r) => `<tr><td>${r.done ? "" : `<input type="checkbox" data-pick="${r.c.id}" aria-label="Select ${esc(r.c.name)}">`}<td><b>${esc(r.c.name)}</b><br><small class="empty">${r.c.id}</small><td><span class="b">${STAGES[r.c.stage]}</span><td>${esc(r.title)}<td>${fmt(r.due)}<td>${leftLabel(r)}<td>${r.done ? esc(r.c.staff) : `<span class="b ${r.pri == "High" ? "Overdue" : ""}">${r.pri}</span>`}<td><span class="b">${r.done ? "Completed" : "Pending"}</span><td style="white-space:nowrap">${btn("Update", "open", r.c.id, "pri")}${r.done ? "" : " " + btn("⋮", "tmore", r.c.id)}`),
     )}</div>
     <div class="between" style="margin-top:14px"><span>Showing ${rows.length ? from + 1 : 0} – ${Math.min(from + 8, rows.length)} of ${rows.length} tasks</span><div class="row">${btn("‹", "page", -1)}${Array.from({ length: pages }, (_, i) => btn(i + 1, "page", i + 1 - ui.page, ui.page == i + 1 ? "pri" : "")).join("")}${btn("›", "page", 1)}</div></div></div>`;
 };
@@ -384,6 +386,11 @@ render = () => {
   if (ui.view == "Template") ui.view = "WhatsApp";
   if (QUEUES.includes(ui.view)) ui.view = "Clubs"; // removed pages a browser may still remember
   loadChecks();
+  // Restore ticks that the earlier repeating check-in cleared
+  S.clubs.forEach((c) => {
+    if (c.stage == 8 && !c.done.length && c.log.some((l) => l.x.startsWith(CHECKS[8].at(-1) + ": Completed")))
+      c.done = CHECKS[8].map((x, i) => i);
+  });
   crmRender();
   const v = ui.view, main = $("main");
   let head = main.querySelector("header");

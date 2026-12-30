@@ -798,6 +798,13 @@ function advance(c) {
   ui.open[next < 4 ? "Onboarding" : "Customer Success"] = true;
   ui.page = 1;
   ui.q = ui.staff = ui.status = "";
+  // A newly Active club goes to the Task page instead of the club's stage page
+  if (next == 8) {
+    ui.view = "Task";
+    ui.detail = false;
+    ui.tt = "My Tasks";
+    ui.fs = ui.fp = ui.ft = ui.from = ui.to = "";
+  }
   const i = S.clubs.indexOf(c);
   S.clubs.splice(i, 1);
   S.clubs.unshift(c);
