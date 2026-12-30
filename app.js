@@ -261,7 +261,7 @@ function dash() {
   // The change badge only shows for the current month, the one the club counts describe
   const change = (n, p) => {
     const d = ((n - p) / p) * 100;
-    return now ? `<em class="${d < 0 ? "down" : ""}">${d < 0 ? "↓" : "↑"} ${d > 0 ? "+" : ""}${d.toFixed(1)}%<small>vs ${before}</small></em>` : "";
+    return now ? `<em class="${d < 0 ? "down" : ""}">${d < 0 ? "↓" : "↑"} ${d > 0 ? "+" : ""}${d.toFixed(1)}% (${n > p ? "+" : ""}${n - p} ${Math.abs(n - p) == 1 ? "club" : "clubs"})<small>vs ${before}</small></em>` : "";
   };
   const kpis = [["bank", "Total Clubs", total, "", PREV.total], ["clip", "Onboarding Clubs", at(1, 3), "(Pending, In Progress, Completed)", PREV.onboarding], ["people", "Customer Success Clubs", at(4, 7), "(Initial Follow-up to Engagement & Support)", PREV.success], ["cup", "Active Clubs", at(8, 8), "", PREV.active]]
     .map(([icon, name, n, note, p], i) => `<div class="d-kpi c${i}">${ic(icon, 40)}<div><b>${n}</b><span>${name}</span>${note ? `<small>${note}</small>` : ""}</div>${change(n, p)}</div>`).join("");
