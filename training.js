@@ -39,7 +39,7 @@ A.tschedule = (id) => {
       inp("end", "End time", "time", old.end || "11:00") +
       pick("trainer", "Trainer", S.staff, old.trainer || c.staff) +
       `<p><a href="https://meet.google.com/new" target="_blank" rel="noopener">Create a new Google Meet</a>, then copy its link and paste it below.</p><label>Google Meet link (online training only)<input name="link" placeholder="https://meet.google.com/abc-defg-hij" pattern="(https://)?meet\\.google\\.com/[a-z]{3}\\x2d[a-z]{4}\\x2d[a-z]{3}(\\?.*)?" title="Paste a link like https://meet.google.com/abc-defg-hij" value="${esc(/demo/.test(old.link) ? "" : old.link || "")}"></label>` +
-      `<label>Location (physical meeting only)<input name="place" value="${esc(old.place || "")}"></label>` +
+      `<p><button type="button" onclick="this.form.link.value='https://meet.google.com/abc-defg-hij'">Use demo link</button> <small class="empty">For testing only, not a real meeting.</small></p><label>Location (physical meeting only)<input name="place" value="${esc(old.place || "")}"></label>` +
       (old.date ? inp("why", "Reason for rescheduling") : ""),
     (f) => {
       if (f.end <= f.start) return toast("Not saved: end time must be after start time");

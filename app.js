@@ -254,7 +254,7 @@ function dash() {
   const completed = inMonth.filter((l) => l.x.startsWith("Task completed")),
     created = inMonth.filter((l) => l.x.startsWith("Task created"));
   const tasks = S.clubs.filter((c) => c.task);
-  const groups = [["Pending", (c) => c.task.due > TODAY && stat(c) != "Overdue"], ["Due Today", (c) => stat(c) == "Today"], ["Overdue", (c) => stat(c) == "Overdue"]];
+  const groups = [["Pending", () => true], ["Due Today", (c) => stat(c) == "Today"], ["Overdue", (c) => stat(c) == "Overdue"]];
 
   const [y, m] = month.split("-").map(Number);
   const before = monthName(new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7));
@@ -305,7 +305,7 @@ function dash() {
   const legend = `<span class="d-legend"><span style="color:#7c3aed">● Completed</span><span style="color:#2563eb">● Created</span></span>`;
   return `<div class="dash"><div class="d-kpis">${kpis}</div>
   <div class="box">${head("search", `Club Journey <span class="d-total">Total ${total} Clubs</span>`, "", `<div class="seg">${btn("# Clubs", "jm", "n", byPct ? "" : "on")}${btn("% of Total", "jm", "pct", byPct ? "on" : "")}</div>`)}<div class="d-journey">${journey}</div></div>
-  <div class="d-two"><div class="box">${head("clip", "Staff Task Summary", "All tasks across onboarding and customer success.")}<div class="d-sums">${summary}</div></div>
+  <div class="d-two"><div class="box">${head("clip", "Staff Task Summary", "Pending includes tasks due today and overdue.")}<div class="d-sums">${summary}</div></div>
   <div class="box"><div class="d-head"><div><h3>Task Trend <small>(${now ? "This Month" : monthName(month)})</small></h3></div>${legend}</div>${chart}</div></div>
   <div class="d-two"><div class="box">${head("people", "Staff Performance", "Task summary and completion rate by staff member.", btn("View Details →", "go", "Reports", "d-link"))}<div style="overflow-x:auto">${table(["Staff", "Assigned", "Pending", "Due Today", "Overdue", "Completed", "Completion"], staffRows)}</div></div>
   <div class="box">${head("clock", "Recent Activities", "Latest activities recorded in the CRM.", btn("View All →", "activities", "", "d-link"))}${recent || '<p class="empty">No activities yet.</p>'}</div></div></div>`;
@@ -674,7 +674,7 @@ function render() {
     i = STAGES.indexOf(v),
     unread = x.alerts
       ? S.notes.filter((n) => !n.read).length +
-        (x.remind ? S.clubs.filter((c) => stat(c) == "Overdue").length : 0)
+        (x.remind ? S.clubs.filter((c) => ["Overdue", "Today"].includes(stat(c))).length : 0)
       : 0;
   let body =
     v == "Dashboard" || v == "Task"
@@ -725,11 +725,19 @@ function addActivity(id, n, item) {
       pick("type", "Type", TYPES) +
       inp("x", "Outcome") +
       inp("next", "Next action") +
-      inp("date", "Next follow-up date", "date", day(TODAY, 7)),
+      inp("date", "Next follow-up date", "date", day(TODAY, 7)) +
+      (club(id).task ? `<label class="chk"><input type="checkbox" name="done"> <span>Current task is done: ${esc(club(id).task.title)}</span></label>` : ""),
     (f) => {
       const c = club(id);
       log(c, label ? `${label}. ${f.x}` : f.x, f.type);
-      c.task = { title: f.next, due: f.date, status: "Pending" };
+      if (!c.task) {
+        log(c, "Task created: " + f.next);
+        c.task = { title: f.next, due: f.date, status: "Pending" };
+      } else if (f.done) completeTask(c, f.next, f.date);
+      else {
+        log(c, `Task updated: ${c.task.title} to ${f.next}, due ${f.date}`);
+        Object.assign(c.task, { title: f.next, due: f.date, status: "Pending" });
+      }
       toast("Activity saved");
     },
   );
@@ -752,6 +760,14 @@ const task = (c, title, days) => {
     status: "Pending",
   };
 };
+const trained = (c) => c.stage != 2 || c.training?.outcome == "Completed Successfully";
+const NEED_TRAINING = "Record a successful training in the Training tab first";
+function completeTask(c, next, due) {
+  log(c, "Task completed: " + c.task.title);
+  S.done++;
+  log(c, "Task created: " + next);
+  c.task = { title: next, due, status: "Pending" };
+}
 function advance(c) {
   const next = c.stage + 1;
   if (c.stage == 4) S.csDone++;
@@ -806,10 +822,19 @@ const A = {
     const label = (c) => `${c.name} (${c.id})`;
     modal("Create Task", pick("club", "Club", S.clubs.map(label)) + pick("staff", "Assign to", S.staff) + inp("title", "Task") + pick("priority", "Priority", ["High", "Medium", "Low"], "Medium") + inp("date", "Due date", "date", day(TODAY, 3)), (f) => {
       const c = S.clubs.find((c) => label(c) == f.club);
-      c.staff = f.staff;
-      c.task = { title: f.title, due: f.date, status: "Pending", priority: f.priority };
-      log(c, "Task created: " + f.title);
-      toast("Task created");
+      const create = () => {
+        if (c.task) log(c, "Task cancelled: " + c.task.title);
+        c.staff = f.staff;
+        c.task = { title: f.title, due: f.date, status: "Pending", priority: f.priority };
+        log(c, "Task created: " + f.title);
+        toast("Task created");
+      };
+      if (!c.task) return create();
+      modal(
+        "Replace the current task?",
+        `<p>${esc(c.name)} already has an open task: <b>${esc(c.task.title)}</b>, due ${fmt(c.task.due)}.</p><p>Select Save to replace it with <b>${esc(f.title)}</b>.${c.staff == f.staff ? "" : ` The club will move from ${esc(c.staff)} to ${esc(f.staff)}.`}</p>`,
+        create,
+      );
     });
   },
   go: (v) => {
@@ -842,6 +867,7 @@ const A = {
       go = () => advance(c);
     if ((c.stage == 1 || c.stage == 2) && c.done.length < CHECKS[c.stage].length)
       return toast("Finish the checklist first");
+    if (!trained(c)) return toast(NEED_TRAINING);
     c.stage > 3
       ? modal(
           "CS assessment",
@@ -910,10 +936,14 @@ const A = {
     const c = club(id);
     $("dialog").close();
     if (!c.task) return;
-    log(c, "Task completed: " + c.task.title);
-    c.task = null;
-    S.done++;
-    toast("Task completed");
+    modal(
+      "Complete task",
+      `<p>${esc(c.name)}: <b>${esc(c.task.title)}</b></p>` + inp("next", "Next task", "text", NEXT[c.stage]) + inp("date", "Next follow-up date", "date", day(TODAY, S.set.sla[c.stage] || 7)),
+      (f) => {
+        completeTask(c, f.next, f.date);
+        toast("Task completed. Next task created.");
+      },
+    );
   },
   drawer: (id) => {
     ui.sel = id;
@@ -977,7 +1007,7 @@ const A = {
     const groups = {
       Overdue: byStat("Overdue").map((c) => taskItem(c, "Overdue")),
       "Due today": byStat("Today").map((c) => taskItem(c, "Today")),
-      Updates: (on ? S.notes : []).map((n) => ({ id: n.id, type: "Update", title: club(n.id)?.name || "Club", text: n.x, when: n.read ? "Read" : "New", unread: !n.read })),
+      Updates: (on ? S.notes.filter((n) => !n.read) : []).map((n) => ({ id: n.id, type: "Update", title: club(n.id)?.name || "Club", text: n.x, when: n.read ? "Read" : "New", unread: !n.read })),
     };
     const active = ui.nf || "All";
     const tabs = ["All", ...Object.keys(groups)].map((t) => btn(`${t} <small>${t == "All" ? Object.values(groups).flat().length : groups[t].length}</small>`, "nf", t, active == t ? "on" : "")).join("");
@@ -1118,8 +1148,8 @@ document.addEventListener("change", (e) => {
     c.done = v ? [...c.done, i] : c.done.filter((x) => x != i);
     log(c, (v ? "Checked: " : "Unchecked: ") + CHECKS[c.stage][i] + " (" + c.staff + ")");
     toast("Checklist saved");
-    if ((c.stage == 1 || c.stage == 2) && c.done.length == CHECKS[c.stage].length) 
-      advance(c);
+    if ((c.stage == 1 || c.stage == 2) && c.done.length == CHECKS[c.stage].length)
+      trained(c) ? advance(c) : toast(NEED_TRAINING);
   } else if (t.id == "imp") {
     t.files[0]?.text().then((x) => {
       try {

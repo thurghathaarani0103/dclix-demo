@@ -241,7 +241,7 @@ function clubList() {
     cards([["Total clubs", S.clubs.length], ["Active clubs", S.clubs.filter((c) => c.stage == 8).length], ["Not yet active", S.clubs.filter((c) => c.stage < 8).length], ["Active subscriptions", S.clubs.filter((c) => c.sub).length], ["Expiring (30 days)", S.clubs.filter((c) => c.expiry && c.expiry <= day(TODAY, 30)).length]]) +
     `<div class="box"><p class="row"><input data-f="q" placeholder="Search club name" value="${esc(ui.q)}">${btn("Export CSV", "csv")}</p>` +
     list(["#", "Club Name", "Martial art", "Status", "Current owner", "Phone number", "Club owner"],
-      a.map((c, i) => [i + 1, esc(c.name), c.sport, `<span class="b">${pstat(c)}</span>`, c.stage < 2 && pstat(c) != STEPS[2] ? "CS Team" : "Onboarding Team", esc(phoneOf(c)), esc(c.pic || "—")])) +
+      a.map((c, i) => [i + 1, esc(c.name), c.sport, `<span class="b">${pstat(c)}</span>`, c.stage >= 4 || (c.stage < 2 && pstat(c) != STEPS[2]) ? "CS Team" : "Onboarding Team", esc(phoneOf(c)), esc(c.pic || "—")])) +
     "</div>"
   );
 }
@@ -365,8 +365,8 @@ Object.assign(A, {
   tdone: () => {
     const ids = [...document.querySelectorAll("[data-pick]:checked")].map((x) => x.dataset.pick);
     if (!ids.length) return toast("Select at least one task");
-    modal("Complete tasks", `<p>Mark ${ids.length} task(s) as completed? Select Save to confirm.</p>`, () => {
-      ids.forEach((id) => club(id).task && A.finish(id));
+    modal("Complete tasks", `<p>Mark ${ids.length} task(s) as completed. Each club gets its next task on the date below.</p>` + inp("date", "Next follow-up date", "date", day(TODAY, 7)), (f) => {
+      ids.forEach((id) => club(id).task && completeTask(club(id), NEXT[club(id).stage], f.date));
       toast(ids.length + " task(s) completed");
     });
   },
