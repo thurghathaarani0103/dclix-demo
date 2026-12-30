@@ -219,16 +219,30 @@ const pstat = (c) =>
     : c.stage == 2 ? (c.training ? STEPS[4] : STEPS[3])
     : c.stage < 8 ? STEPS[5] : STEPS[6];
 
-// Handles are made-up samples. They show once the onboarding checklist step is done.
-function socialList() {
-  const has = (c, stage, name) => c.stage > stage || (c.stage == stage && ticked(c, name));
-  const rows = filtered().map((c) => {
-    const handle = "demo_" + c.name.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const social = has(c, 2, "Collect Club Social Media Information") ? esc("@" + handle) : "—";
-    return [c.code || c.id, esc(c.name), social, social, social, has(c, 1, "WhatsApp Group Created") ? esc(c.name + " x D-Clix") : "Not created"];
-  });
-  return `<div class="box"><p class="row"><input data-f="q" placeholder="Search club name" value="${esc(ui.q)}"></p>${list(["Club code", "Club name", "Instagram", "Facebook", "TikTok", "WhatsApp group"], rows)}</div>`;
+// Handles are made-up samples. They show once the onboarding checklist step is done, until someone edits them.
+function socialOf(c) {
+  const has = (stage, name) => c.stage > stage || (c.stage == stage && ticked(c, name));
+  const handle = has(2, "Collect Club Social Media Information") ? "@demo_" + c.name.toLowerCase().replace(/[^a-z0-9]/g, "") : "";
+  return { ig: handle, fb: handle, tt: handle, wa: has(1, "WhatsApp Group Created") ? c.name + " x D-Clix" : "", ...c.social };
 }
+
+function socialList() {
+  const rows = filtered().map((c) => {
+    const s = socialOf(c);
+    return [c.code || c.id, esc(c.name), esc(s.ig || "—"), esc(s.fb || "—"), esc(s.tt || "—"), esc(s.wa || "Not created"), esc(c.pic || "—"), esc(phoneOf(c)), btn("Edit", "editclub", c.id)];
+  });
+  return `<div class="box"><p class="row"><input data-f="q" placeholder="Search club name" value="${esc(ui.q)}"></p>${list(["Club code", "Club name", "Instagram", "Facebook", "TikTok", "WhatsApp group", "Club owner", "Phone number", ""], rows)}</div>`;
+}
+
+A.editclub = (id) => {
+  const c = club(id), s = socialOf(c);
+  const field = (n, l, v) => inp(n, l, "text", v).replace(" required", "");
+  modal("Edit " + esc(c.name), field("ig", "Instagram", s.ig) + field("fb", "Facebook", s.fb) + field("tt", "TikTok", s.tt) + field("wa", "WhatsApp group", s.wa) + field("pic", "Club owner", c.pic || "") + field("phone", "Phone number", phoneOf(c)), ({ pic, phone, ...social }) => {
+    Object.assign(c, { pic, phone, social });
+    log(c, "Club info updated");
+    toast("Club info saved");
+  });
+};
 
 function clubList() {
   const a = filtered();
