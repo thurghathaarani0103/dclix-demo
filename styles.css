@@ -27,7 +27,7 @@ body {
   background: var(--bg);
   color: var(--t);
   font:
-    14px/1.45 "Segoe UI",
+    14px/1.45 Inter, Roboto,
     system-ui,
     sans-serif;
   display: flex;
@@ -608,7 +608,7 @@ button.danger{color:#e11d48;border-color:#e11d48}
 @media(max-width:560px){.ses{flex-wrap:wrap}}
 
 /* App font */
-*{font-family:"Times New Roman",Times,serif !important}
+*{font-family:Inter,Roboto,system-ui,sans-serif !important}
 
 /* sidebar stays on screen, with the account bar pinned to its bottom */
 nav{display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}

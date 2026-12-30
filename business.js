@@ -162,13 +162,6 @@ Object.assign(A, {
     a.download = n.toLowerCase().replace(" ", "-") + "-report.csv";
     a.click();
   },
-  addclub: () =>
-    modal("Add Club", inp("name", "Club name") + pick("sport", "Martial art", SPORTS) + inp("pic", "Club owner") + inp("phone", "Phone number") + inp("state", "State"), (f) => {
-      if (S.clubs.some((c) => c.name == f.name)) return toast("That club already exists");
-      const id = "CLB-" + (Math.max(...S.clubs.map((c) => +c.id.slice(4))) + 1).toString().padStart(4, "0");
-      S.clubs.unshift({ ...f, id, staff: S.staff[0], stage: 0, health: 0, students: 0, downloads: 0, revenue: 0, fpx: 0, done: [], log: [{ d: TODAY, x: "Club registered via website" }], notes: [], moves: [], task: null });
-      toast("Club added to Sales Handover");
-    }),
   addstudent: () =>
     modal("Add Student", inp("name", "Student name") + pick("club", "Club", S.clubs.map((c) => c.name).sort()), (f) => {
       const c = S.clubs.find((x) => x.name == f.club);
@@ -396,7 +389,6 @@ render = () => {
   let head = main.querySelector("header");
   if (PAGES[v]) main.innerHTML = head.outerHTML + PAGES[v]();
   head = main.querySelector("header");
-  if (v == "Clubs") head.insertAdjacentHTML("afterend", `<p>${btn("+ Add Club", "addclub", "", "pri")}</p>`);
   if (v == "Reports") main.insertAdjacentHTML("beforeend", card("Download reports (CSV)", `<p class="row">${btn("Club report", "csv")}${Object.keys(REPORTS).map((n) => btn(n + " report", "report", n)).join("")}</p>`));
   const clubs = $('nav [data-v="Clubs"]');
   $("nav").insertAdjacentHTML("beforeend", `<div class="userbar">${btn('<span class="avatar">SH</span><span><b>SH</b><small>Demo account</small></span>', "profile", "", "me")}${btn("Log out", "logout", "", "out")}</div>`);
