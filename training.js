@@ -4,7 +4,7 @@
 const TEST_PHONE = "";
 const inviteMessage = (c) => {
   const t = c.training;
-  return `Hi ${c.name},\nYour ${t.topic} has been scheduled.\nDate: ${fmt(t.date)}\nTime: ${t.start} – ${t.end}\nMethod: ${t.method}\n${t.method == "Google Meet" ? "Meeting link: " + t.link : "Location: " + t.place}\n\nThank you!\nD-Clix Customer Success Team`;
+  return `Hi ${c.name},\nYour ${t.topic} has been scheduled.\nDate: ${fmt(t.date)}\nTime: ${t.start} – ${t.end}\nMethod: ${t.method}\n${t.method == "Google Meet" ? "Meeting link: " + t.link : t.method == "WhatsApp" ? "We will run the session with you on WhatsApp." : "Location: " + t.place}\n\nThank you!\nD-Clix Customer Success Team`;
 };
 function trainingTab(c) {
   const t = c.training;
@@ -16,7 +16,7 @@ function trainingTab(c) {
   const when = `${fmt(t.date)}, ${t.start} – ${t.end}`;
   const online = t.method == "Google Meet";
   const message = inviteMessage(c);
-  const details = card("Training Details", row("Topic", esc(t.topic)) + row("When", when) + row("Method", t.method) + row("Trainer", esc(t.trainer)) + (online ? row("Meet link", esc(t.link)) : row("Location", esc(t.place))) + (open && !t.outcome ? `<p>${btn("Reschedule", "tschedule", c.id)}</p>` : ""));
+  const details = card("Training Details", row("Topic", esc(t.topic)) + row("When", when) + row("Method", t.method) + row("Trainer", esc(t.trainer)) + (online ? row("Meet link", esc(t.link)) : t.method == "WhatsApp" ? "" : row("Location", esc(t.place))) + (open && !t.outcome ? `<p>${btn("Reschedule", "tschedule", c.id)}</p>` : ""));
   const invite = t.sent
     ? card("WhatsApp Invitation", row("Status", '<span class="b InProgress">Opened in WhatsApp</span>') + row("Sent by", esc(t.sent.by)) + row("Sent at", t.sent.at) + row("Message ID", t.sent.id))
     : card("Send Training Invitation", `<pre class="msg">${esc(message)}</pre>${row("Recipient", esc(TEST_PHONE || c.phone || "Choose a contact in WhatsApp"))}<p>${btn("Send Invitation", "tsend", c.id, "pri")}</p>`);
@@ -32,7 +32,7 @@ A.tschedule = (id) => {
   const c = club(id), old = c.training || {};
   modal(
     old.date ? "Reschedule Training" : "Schedule Training",
-    pick("method", "Training method", ["Google Meet", "Physical Meeting"], old.method) +
+    pick("method", "Training method", ["Google Meet", "Physical Meeting", "WhatsApp"], old.method) +
       pick("topic", "Training topic", ["D-Clix System Training", "Registration and Attendance", "Fees and Payments", "Grading"], old.topic) +
       inp("date", "Date", "date", old.date || day(TODAY, 3)) +
       inp("start", "Start time", "time", old.start || "10:00") +
