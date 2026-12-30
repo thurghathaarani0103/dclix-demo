@@ -50,6 +50,12 @@ A.tschedule = (id) => {
       S.sessions.push({ id, date: f.date, note: f.topic, training: true });
       log(c, `Training ${old.date ? "rescheduled" : "scheduled"}: ${fmt(f.date)} ${f.start} (${f.method})${f.why ? ". " + f.why : ""}`);
       toast("Training saved");
+      const i = CHECKS[1].indexOf(TRAINING_ITEM);
+      if (c.stage == 1 && !c.done.includes(i)) {
+        c.done.push(i);
+        (c.dates ||= {})[i] = TODAY;
+        log(c, "Checked: " + TRAINING_ITEM + " (training scheduled)");
+      }
     },
   );
 };

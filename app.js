@@ -402,13 +402,16 @@ const stepper = (s, c) => {
     return `<li class="${state}">${btn(`<i>${i < at ? "✓" : i + 1}</i><span>${i ? n : "Sales Win"}</span><small>${i < at ? "Completed" : i == at ? "Ongoing" : "Not started"}</small>`, "go", i ? n : "Sales Handover")}</li>`;
   }).join("")}</ol></div>`;
 };
+// onboarding items that send a WhatsApp template; the value finds the matching template by name
+const SEND = { "Send Student Data Information Message": /student data/i, "Send Basic Setup Information Message": /setup/i, "Collect Club Social Media Information": /social media/i };
+const TRAINING_ITEM = "Send Training Time Template";
 const checklist = (c) =>
   c.stage >= 4 ? csChecklist(c) : CHECKS[c.stage]
     .map((x, i) => {
       const on = c.done.includes(i),
         ordered = c.stage == 1 || c.stage == 2,
         locked = ordered && (on ? c.done.includes(i + 1) : i > 0 && !c.done.includes(i - 1));
-      return `<label class="chk"><input type="checkbox" data-c="${i}" ${on ? "checked" : ""} ${locked ? "disabled" : ""}><span>${x}${hintOf(c.stage, i) ? `<br><small class="empty">${hintOf(c.stage, i)}</small>` : ""}</span>${on ? `<em>✓ ${fmt(c.dates?.[i] || day(TODAY, -3))}</em>${btn("Remark", "remark", i)}` : "<i>–</i>"}</label>`;
+      return `<label class="chk"><input type="checkbox" data-c="${i}" ${on ? "checked" : ""} ${locked ? "disabled" : ""}><span>${x}${hintOf(c.stage, i) ? `<br><small class="empty">${hintOf(c.stage, i)}</small>` : ""}</span>${(c.stage == 1 || c.stage == 2) && SEND[x] ? btn("Send message", "sendtpl", x) : ""}${on ? `<em>✓ ${fmt(c.dates?.[i] || day(TODAY, -3))}</em>${btn("Remark", "remark", i)}` : "<i>–</i>"}</label>`;
     })
     .join("");
 const completed = () => `<h4>Onboarding Completed</h4>`;
@@ -442,7 +445,7 @@ function inspector(c) {
     `<div class="info"><p><span>Martial art</span>${c.sport}</p><p><span>Assigned to</span>${esc(c.staff)}</p><p><span>Health</span>${HEALTH[c.health]}</p></div>${clubInfo(c)}<h4>Reschedule history</h4>${c.moves.map((m) => `<p>${m.from} to ${m.to}: ${esc(m.why)}</p>`).join("") || "<p>None.</p>"}`,
     `<div class="info"><p><span>Students</span>${c.students}</p><p><span>App downloads</span>${c.downloads}</p><p><span>Revenue</span>RM ${c.revenue}</p><p><span>FPX share</span>${c.fpx}%</p></div>`,
   ][ui.tab];
-  // Stages 1 and 2 move on by themselves when the checklist is finished
+  // Stages 1 and 2 need a finished checklist before they can move on
   const main =
     (c.stage == 1 || c.stage == 2) && c.done.length >= list.length
       ? "Move to next stage"
@@ -1150,13 +1153,22 @@ document.addEventListener("change", (e) => {
     setStatus(club(ui.sel), +d.c, v ? "Completed" : "Pending");
   } else if (d.c) {
     const c = club(ui.sel),
-      i = +d.c;
-    (c.dates = c.dates || {})[i] = TODAY;
-    c.done = v ? [...c.done, i] : c.done.filter((x) => x != i);
-    log(c, (v ? "Checked: " : "Unchecked: ") + CHECKS[c.stage][i] + " (" + c.staff + ")");
-    toast("Checklist saved");
-    if ((c.stage == 1 || c.stage == 2) && c.done.length == CHECKS[c.stage].length)
-      trained(c) ? advance(c) : toast(NEED_TRAINING);
+      i = +d.c,
+      item = CHECKS[c.stage][i];
+    if (v && c.stage == 1 && item == TRAINING_ITEM && !c.training) {
+      modal("Training not scheduled", "<p>Schedule the training in the Training tab first. This item is then ticked automatically.</p>");
+      return render();
+    }
+    const apply = (note) => {
+      (c.dates = c.dates || {})[i] = TODAY;
+      c.done = v ? [...c.done, i] : c.done.filter((x) => x != i);
+      log(c, (v ? "Checked: " : "Unchecked: ") + item + (note ? ". " + note : "") + " (" + c.staff + ")");
+      toast("Checklist saved");
+      if (v && SEND[item]) A.sendtpl(item);
+    };
+    // ticking needs an outcome, as in Customer Success; nothing changes until it is saved
+    if (v) modal("Activity outcome", inp("note", "Outcome / remarks"), (f) => apply(f.note));
+    else apply("");
   } else if (t.id == "imp") {
     t.files[0]?.text().then((x) => {
       try {

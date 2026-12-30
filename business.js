@@ -107,6 +107,7 @@ const total = (k) => sum(S.clubs, k).toLocaleString();
 
 // made-up sample number unless one was typed in; kept out of c.phone so WhatsApp never messages it
 const phoneOf = (c) => c.phone || "012-000 " + c.id.slice(4);
+S.clubs.forEach((c) => c.phone == "012-000 " + c.id.slice(4) && delete c.phone);
 const clubInfo = (c) => {
   return `<div class="info">${[["Club owner", c.pic || "—"], ["Phone", phoneOf(c)], ["Email", "club@example.com"], ["State", c.state || "—"], ["Students", c.students], ["Plan", "Basic (sample)"], ["Subscription", c.sub || "—"], ["Expiry date", c.expiry ? fmt(c.expiry) : "—"]].map(([k, v]) => `<p><span>${k}</span>${esc(v)}</p>`).join("")}</div>`;
 };
@@ -237,7 +238,7 @@ function socialList() {
 A.editclub = (id) => {
   const c = club(id), s = socialOf(c);
   const field = (n, l, v) => inp(n, l, "text", v).replace(" required", "");
-  modal("Edit " + esc(c.name), field("ig", "Instagram", s.ig) + field("fb", "Facebook", s.fb) + field("tt", "TikTok", s.tt) + field("wa", "WhatsApp group", s.wa) + field("pic", "Club owner", c.pic || "") + field("phone", "Phone number", phoneOf(c)), ({ pic, phone, ...social }) => {
+  modal("Edit " + esc(c.name), field("ig", "Instagram", s.ig) + field("fb", "Facebook", s.fb) + field("tt", "TikTok", s.tt) + field("wa", "WhatsApp group", s.wa) + field("pic", "Club owner", c.pic || "") + field("phone", "Phone number", c.phone || ""), ({ pic, phone, ...social }) => {
     Object.assign(c, { pic, phone, social });
     log(c, "Club info updated");
     toast("Club info saved");
@@ -283,6 +284,7 @@ const TEMPLATES = [
   ["Training time", "Hi [Club name], we would like to schedule your D-Clix training. Are you available on [date] at [time]?"],
   ["Student data information", "Hi [Club name], please send us your student list in Excel or CSV format so we can prepare your account."],
   ["Basic setup information", "Hi [Club name], please share your grading levels, class schedule, fees and who needs access to the system."],
+  ["Social media information", "Hi [Club name], please share your club's social media details (Facebook, Instagram, TikTok and YouTube) so we can collaborate."],
   ["Registration link", "Hi [Club name], here is the D-Clix registration link for your students: [link]"],
 ];
 // Templates live in S, so they are saved, backed up and reset with the rest of the data
@@ -295,6 +297,14 @@ function templates(view = ui.view) {
       text: `Dear [Club name],\n\n${text.replace(/^Hi \[Club name\], (.)/, (m, c) => c.toUpperCase())}\n\nThank you,\nD-Clix Customer Success Team`,
     })),
   };
+  // data saved before this template existed gets it once, so deleting it later sticks
+  if (!S.tplSocial) {
+    S.tplSocial = true;
+    if (!S.tpl.WhatsApp.some((t) => /social media/i.test(t.title))) {
+      const [title, text] = TEMPLATES.find((t) => t[0] == "Social media information");
+      S.tpl.WhatsApp.push({ title, text });
+    }
+  }
   return S.tpl[view];
 }
 PAGES.WhatsApp = PAGES.Email = () =>
@@ -323,6 +333,24 @@ A.deltpl = (i) => {
     list.splice(i, 1);
     toast("Template deleted");
   });
+};
+A.sendtpl = (item) => {
+  const c = club(ui.sel), list = templates("WhatsApp");
+  if (!list.length) return toast("Add a WhatsApp template first");
+  const at = Math.max(0, list.findIndex((t) => SEND[item].test(t.title)));
+  const fill = (t) => t.text.replaceAll("[Club name]", c.name);
+  modal(
+    "Send to " + esc(c.name),
+    `<label>Template<select name="t">${list.map((t, n) => `<option value="${n}" ${n == at ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select></label><label>Message<textarea name="text" rows="8" style="width:100%;font:inherit" required>${esc(fill(list[at]))}</textarea></label><p>To: ${esc(c.phone || "choose the contact in WhatsApp")}</p>`,
+    (f) => {
+      const digits = (c.phone || "").replace(/\D/g, "").replace(/^0/, "60");
+      window.open(`https://wa.me/${digits}?text=${encodeURIComponent(f.text)}`, "_blank", "noopener");
+      log(c, item + ": opened in WhatsApp", "WhatsApp");
+      toast("Press Send in WhatsApp to deliver it");
+    },
+  );
+  $("dialog button.pri").textContent = "Open in WhatsApp";
+  $("dialog [name=t]").onchange = (e) => ($("dialog [name=text]").value = fill(list[e.target.value]));
 };
 A.copytpl = (i) => {
   const t = templates()[i];
