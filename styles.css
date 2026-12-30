@@ -685,3 +685,20 @@ button.d-sum{display:flex;flex-direction:column;align-items:center;border:0;bord
 .cd p span{flex:0 0 130px;color:var(--m)}
 .cd p b{flex:1;min-width:120px;font-weight:500;overflow-wrap:anywhere}
 .cd a{color:var(--ac);font-weight:600}
+
+/* Dashboard pastel colours: each card is tinted with its own --k */
+.dash{--pu:#6d28d9;--or:#c2710c;--bl:#1d4ed8;--gr:#15803d;--rd:#dc2626}
+:root[data-t="dark"] .dash{--pu:#b79cff;--or:#fbbf4a;--bl:#7fb0ff;--gr:#5ee08a;--rd:#ff8589}
+.dash :is(.d-kpi,.d-step,.d-sum){--k:var(--pu);background:color-mix(in srgb,var(--k) 13%,var(--s));border-color:transparent;border-left-width:1px;border-radius:12px}
+.dash :is(.d-kpi,.d-sum).c1{--k:var(--or)}.dash :is(.d-kpi,.d-step,.d-sum).c2{--k:var(--bl)}.dash :is(.d-kpi,.d-step).c3,.dash .d-sum.c3{--k:var(--gr)}.dash .d-sum.c4{--k:var(--rd)}
+.dash .d-step.c3{border-color:color-mix(in srgb,var(--gr) 35%,transparent)}
+.dash .d-kpi b{font-size:28px}.dash .d-kpi span{font-weight:700}.dash .d-kpi>.ic{width:32px;height:32px}.dash .d-sum b{font-size:28px}.dash .d-sum{font-weight:700}
+.dash .d-sum.c4 b{color:var(--rd)}
+.dash .d-kpi em{color:var(--gr)}.dash .d-kpi em.down{color:var(--rd)}
+.dash .box{border-radius:14px}
+.dash .d-head>.ic{display:block;color:var(--pu)}
+.dash :is(.d-total,.d-link,.d-act i){border:0;border-radius:14px;background:color-mix(in srgb,var(--pu) 13%,var(--s));color:var(--pu)}
+.dash .d-head .seg{border-radius:20px}
+.dash span.d-pill{border-radius:8px;background:color-mix(in srgb,var(--k) 13%,var(--s))}
+.dash th{background:color-mix(in srgb,var(--pu) 9%,var(--s))}
+.dash span.d-pill{--k:var(--pu)}.dash span.d-pill.c2{--k:var(--bl)}.dash span.d-pill.c3{--k:var(--gr)}.dash span.d-pill.c4{--k:var(--rd)}
