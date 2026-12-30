@@ -228,7 +228,7 @@ render = () => {
   if (v == "Clubs") head.insertAdjacentHTML("afterend", `<p>${btn("+ Add Club", "addclub", "", "pri")}</p>`);
   if (v == "Reports") main.insertAdjacentHTML("beforeend", card("Download reports (CSV)", `<p class="row">${btn("Club report", "csv")}${Object.keys(REPORTS).map((n) => btn(n + " report", "report", n)).join("")}</p>`));
   const clubs = $('nav [data-v="Clubs"]');
-  $("nav").insertAdjacentHTML("beforeend", btn("Log out", "logout"));
+  $("nav").insertAdjacentHTML("beforeend", `<div class="userbar">${btn('<span class="avatar">SH</span><span><b>SH</b><small>Demo account</small></span>', "profile", "", "me")}${btn("Log out", "logout", "", "out")}</div>`);
   // Clubs is a dropdown, like Onboarding
   const subs = [["Club List", "Clubs"], ...QUEUES.map((q) => [q, q])];
   clubs.outerHTML =

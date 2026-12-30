@@ -609,3 +609,11 @@ button.danger{color:#e11d48;border-color:#e11d48}
 
 /* App font */
 *{font-family:"Times New Roman",Times,serif !important}
+
+/* sidebar stays on screen, with the account bar pinned to its bottom */
+nav{display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+nav>*{flex:none}
+nav .userbar{margin-top:auto;position:sticky;bottom:-14px;margin-bottom:-14px;padding:10px 0 14px;display:flex;align-items:center;gap:6px;background:#161a33;border-top:1px solid #ffffff22}
+.userbar .me{flex:1;min-width:0;padding:6px;gap:10px}.userbar .avatar{width:36px;height:36px;font-size:14px}.userbar small{display:block;font-size:11px;opacity:.7}
+.userbar .out{width:auto;flex:none;font-size:13px;padding:7px 10px;border:1px solid #ffffff44}
+@media(max-width:1000px){nav{position:static;height:auto}}

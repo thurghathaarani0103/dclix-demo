@@ -730,7 +730,7 @@ function render() {
         ["3", "Last 3 months"],
         ["1", "Last 30 days"],
       ],
-    )}<div class="seg" role="group" aria-label="Theme">${["light","dark","system"].map(t=>btn(t[0].toUpperCase()+t.slice(1),"setTheme",t,S.set.theme==t?"on":"")).join("")}</div>${btn("Alerts <sup>"+unread+"</sup>","bell")}${btn("SH", "profile", "", "pri round")}</header>${body}`;
+    )}<div class="seg" role="group" aria-label="Theme">${["light","dark","system"].map(t=>btn(t[0].toUpperCase()+t.slice(1),"setTheme",t,S.set.theme==t?"on":"")).join("")}</div>${btn("Alerts <sup>"+unread+"</sup>","bell")}</header>${body}`;
   save();
 }
 function modal(title, html, ok) {
