@@ -1,16 +1,100 @@
 // Everything brought over from the onboarding prototype. Loaded after app.js.
 const TEAMS = ["Technical Support", "Usage", "Onboarding", "Subscription"];
-Object.entries({
-  4: "Ensure club starts using D-Clix|Check first attendance / payment|Provide guidance and support",
-  6: "Monitor usage and adoption|Prevent inactivity",
-  7: "Handle issues / feedback",
-}).forEach(([i, t]) => CHECKS[i].push(...t.split("|")));
+// Customer Success (After-Sales) Workflow: activity = requirement. A leading * means conditional.
+const CS_FLOW = {
+  4: "Contact Club Representative=WhatsApp message / call log / email record|Confirm Login Access=PIC confirmation or successful login record|Check Student Registration=Student registration data from D-Clix or PIC confirmation|Check Basic System Understanding=CS remarks and PIC feedback|Identify Initial Difficulties=Recorded issue or confirmation of no issue|Record Follow-up Outcome=Follow-up notes and next action",
+  5: "Follow Up Student Registration=CS remarks (must)|Introduce FPX Payment=CS remarks (must)|Introduce Grading Management=CS remarks (must)|Introduce Subscription Billing=CS remarks (must)|Introduce Mobile App=CS remarks (must)|Introduce Other Features=CS remarks (must)|Confirm Feature Understanding=CS remarks (must)|Record Adoption Outcome=CS remarks (must)",
+  6: "Review Student Registration=CS feedback (must) + registration data|Review Payment Transactions=CS feedback (must) + transaction data|Review App Usage=CS feedback (must) + app usage data|Review Grading Usage=CS feedback (must) + grading data|Review Subscription Usage=CS feedback (must) + billing data|Discuss Usage Progress=CS feedback (must)|Identify Usage Gaps=CS feedback (must)|Record Monitoring Outcome=CS feedback (must)",
+  7: "*Contact Club Representative=If required: WhatsApp message / call / email record|Check Club Satisfaction=PIC feedback and remarks|Identify Club Issues=Issue description or support ticket (or \"No issue reported\")|Provide Assistance=Solution provided and support record|*Arrange Additional Training=If required: calendar event or training record|Follow Up on Reported Issues=Issue ticket status and follow-up record|Collect Club Feedback=Recorded feedback or feature request|Record Engagement Outcome=Engagement notes and next action",
+  8: "Conduct Periodic Club Check-in=After 30 days of complete onboarding (WhatsApp message / call / meeting)|Review Club Progress=D-Clix usage report (registration, payment, etc.)|Share New Feature Updates=Message or announcement reference|Check Feature Utilisation=Feature usage report|Identify Further Requirements=PIC feedback and requirements|Collect Ongoing Feedback=Feedback record|Record Relationship Outcome=Engagement notes and next follow-up date",
+};
+const CONDITIONAL = {};
+// Checklist editor (Settings). Checklists are saved in S, so Reset demo data restores these defaults.
+const EDITABLE = [1, 2, 4, 5, 6, 7, 8];
+const DEFAULT_CHECKS = Object.fromEntries(EDITABLE.map((s) => [s, s < 4
+  ? CHECKS[s].map((name) => ({ name, hint: HINTS[name] || "" }))
+  : CS_FLOW[s].split("|").map((row) => {
+      const [name, need] = row.split("=");
+      return { name: name.replace("*", ""), hint: "Requirement: " + need, conditional: name[0] == "*" };
+    })]));
+function loadChecks() {
+  S.checks ||= JSON.parse(JSON.stringify(DEFAULT_CHECKS));
+  EDITABLE.forEach((s) => {
+    CHECKS[s] = S.checks[s].map((item) => item.name);
+    S.checks[s].forEach((item, i) => (CONDITIONAL[s + ":" + i] = item.conditional));
+  });
+}
+const hintOf = (s, i) => S.checks?.[s]?.[i]?.hint || "";
+const editStage = () => (EDITABLE.includes(+ui.cl) ? +ui.cl : 1);
+function checklistEditor() {
+  const s = editStage();
+  return `<section class="box"><h3>Checklists</h3><p class="empty">Add, edit or delete the items for onboarding and Customer Success.</p><p class="row">${sel("cl", EDITABLE.map((n) => [n, (n < 4 ? "Onboarding: " : "Customer Success: ") + STAGES[n]]))}${btn("+ Add item", "editcheck", "", "pri")}</p>${table(["#", "Item", "Description / requirement", "Action"], S.checks[s].map((item, i) => `<tr><td>${i + 1}<td>${item.name}${item.conditional ? ' <span class="b">Conditional</span>' : ""}<td>${item.hint}<td style="white-space:nowrap">${btn("Edit", "editcheck", i)} ${btn("Delete", "delcheck", i)}`))}</section>`;
+}
+const clean = (t) => t.replace(/[<>"]/g, "").trim();
+A.editcheck = (i) => {
+  const s = editStage(), items = S.checks[s], old = items[i];
+  modal(
+    old ? "Edit item" : "New item",
+    inp("name", "Item name", "text", old?.name) +
+      `<label>Description / requirement (optional)<input name="hint" value="${esc(old?.hint)}"></label>` +
+      (s >= 4 ? `<label class="chk"><input type="checkbox" name="conditional" ${old?.conditional ? "checked" : ""}> <span>Conditional (can be marked Not required)</span></label>` : ""),
+    (f) => {
+      const item = { name: clean(f.name), hint: clean(f.hint), conditional: !!f.conditional };
+      if (!item.name || items.some((x) => x !== old && x.name == item.name)) return toast("Not saved: use a new, non-empty name");
+      if (old) items[i] = item;
+      else items.push(item);
+      toast("Checklist updated");
+    },
+  );
+};
+A.delcheck = (i) => {
+  const s = editStage(), items = S.checks[s];
+  modal("Delete item", `<p>Delete "${items[i].name}"? Select Save to confirm.</p>`, () => {
+    items.splice(+i, 1);
+    // Ticks are stored by position, so move the ones below the deleted item up
+    const shift = (o = {}) => Object.fromEntries(Object.entries(o).filter(([k]) => +k != +i).map(([k, v]) => [+k > +i ? k - 1 : k, v]));
+    S.clubs.filter((c) => c.stage == s).forEach((c) => {
+      c.done = c.done.filter((j) => j != +i).map((j) => (j > +i ? j - 1 : j));
+      c.dates = shift(c.dates);
+      c.cs = shift(c.cs);
+    });
+    toast("Item deleted");
+  });
+};
+
+const csEntry = (c, i) => (c.cs || {})[i] || { s: c.done.includes(i) ? "Completed" : "Pending" };
+const csTotal = (c) => CHECKS[c.stage].filter((x, i) => c.stage < 4 || csEntry(c, i).s != "Not Required").length;
+function csChecklist(c) {
+  return CHECKS[c.stage].map((x, i) => {
+    const e = csEntry(c, i), conditional = CONDITIONAL[c.stage + ":" + i];
+    return `<div class="chk"><input type="checkbox" aria-label="${x}" data-c="${i}" ${e.s == "Completed" ? "checked" : ""}><span>${x}${conditional ? ' <span class="b">Conditional</span>' : ""}<br><small class="empty">${hintOf(c.stage, i)}</small>${e.note ? `<br><small>${e.s == "Not Required" ? "Not required: " : ""}${esc(e.note)}</small>` : ""}</span>${e.s == "Completed" ? `<em>✓ ${fmt(c.dates?.[i] || day(TODAY, -3))}</em>${btn("Remark", "remark", i)}` : conditional ? btn(e.s == "Not Required" ? "Undo" : "Not required", "notreq", i) : "<i>–</i>"}</div>`;
+  }).join("");
+}
+A.notreq = (i) => {
+  const c = club(ui.sel);
+  setStatus(c, +i, csEntry(c, +i).s == "Not Required" ? "Pending" : "Not Required");
+};
+// Completed needs an outcome and Not Required needs a reason; nothing changes until it is saved
+function setStatus(c, i, status) {
+  const apply = (note) => {
+    (c.cs ||= {})[i] = { s: status, note };
+    c.done = c.done.filter((x) => x != i);
+    if (status == "Completed") {
+      c.done.push(i);
+      (c.dates ||= {})[i] = TODAY;
+    }
+    log(c, `${CHECKS[c.stage][i]}: ${status}${note ? ". " + note : ""}`);
+    toast("Checklist saved");
+  };
+  if (status == "Completed") modal("Activity outcome", inp("note", "Outcome / CS remarks"), (f) => apply(f.note));
+  else if (status == "Not Required") modal("Not required", inp("note", "Reason"), (f) => apply(f.note));
+  else apply("");
+}
 
 const BIZ = ["Business Overview", "Students", "App & Portal Usage", "Transactions", "Revenue", "Reimbursement"];
 const TOP = [["Storm Hockey Academy", 410, 12000], ["Elite Taekwondo Club", 320, 9600], ["Warrior Martial Arts", 286, 8580], ["Dynamic Silat Club", 198, 6600], ["Northern Karate Club", 176, 5760]];
 const TX = [["23 Dec 2026 10:24 AM", "TXN-0009821", "Storm Hockey Academy", "Student Registration", "FPX", "540.00", "Success"], ["22 Dec 2026 03:17 PM", "TXN-0009819", "Elite Taekwondo Club", "Monthly Subscription", "FPX", "1,200.00", "Success"], ["21 Dec 2026 11:05 AM", "TXN-0009812", "Student (Aisyah Binti Ali)", "Student Registration", "Manual", "300.00", "Success"], ["20 Dec 2026", "—", "—", "Monthly Subscription", "FPX", "1,200.00", "Success"]];
 const RMB = [["22 Dec 2026", "RMB-000214", "Storm Hockey Academy", "5,400.00", "Completed"], ["20 Dec 2026", "RMB-000213", "Elite Taekwondo Club", "3,000.00", "In process"], ["18 Dec 2026", "RMB-000212", "Warrior Martial Arts", "1,200.00", "Completed"]];
-const SUBS = [["Storm Hockey Academy", "Annual", "30 Nov 2027"], ["Elite Taekwondo Club", "Annual", "30 Nov 2027"], ["Warrior Martial Arts", "Monthly", "15 Jan 2027"]];
 const MONTHS = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const trend = (v) => bars(MONTHS.map((m, i) => [m, v[i]]));
 const card = (t, h) => `<div class="box"><h3>${t}</h3>${h}</div>`;
@@ -19,45 +103,10 @@ const cards = (k) => `<div class="kpis">${k.map(([t, v]) => `<div class="kp"><di
 const two = (...x) => `<div class="grid">${x.join("")}</div>`;
 const total = (k) => sum(S.clubs, k).toLocaleString();
 
-// The prototype's six sample clubs take the place of six generated ones, so the total stays the same.
-function merge() {
-  const add = (stage, name, sport, state, pic, students) => {
-    const had = S.clubs.find((x) => x.name == name);
-    if (had) return had;
-    const c = S.clubs.find((x) => x.stage == stage && / \d+$/.test(x.name));
-    if (!c) return;
-    Object.assign(c, { name, sport, state, pic, students });
-    return c;
-  };
-  add(0, "Tiger Silat Academy", "Silat", "Johor", "Hafiz bin Omar", 20);
-  add(1, "Satria Karate Club", "Karate", "Perak", "Lim Wei Jie", 35);
-  const abc = add(1, "ABC Taekwondo Club", "Taekwondo", "Selangor", "Ali bin Ahmad", 50);
-  add(2, "Dragon Wushu Centre", "Wushu", "Penang", "Tan Mei Ling", 42);
-  add(4, "Harimau Muay Thai", "Muay Thai", "Kedah", "Ravi a/l Kumar", 28);
-  add(8, "Elite Judo Club", "Judo", "Melaka", "Siti Aminah", 60);
-  ["Wushu", "Muay Thai", "Judo"].forEach((s) => SPORTS.includes(s) || SPORTS.push(s));
-  const tick = (c, items) => c && items.forEach((t) => { const i = CHECKS[c.stage].indexOf(t); if (i >= 0 && !c.done.includes(i)) c.done.push(i); });
-  tick(abc, ["Club Login Credentials Created"]);
-  if (abc && !abc.notes.some((n) => n.who == "Aaron")) {
-    abc.notes.push(
-      { who: "Nurul Hazirah", at: "25 Sep 2026, 10:30 AM", text: "Contacted PIC. Payment confirmed. Club ready for onboarding." },
-      { who: "Aaron", at: "25 Sep 2026, 11:15 AM", text: "Account has been created. Student data uploaded (50 students). Please review." },
-    );
-    abc.log.unshift({ d: "2026-09-23", x: "Club registered via online form" }, { d: "2026-09-24", x: "CS verification completed. Payment confirmed" }, { d: "2026-09-25", x: "Handover to Onboarding by Nurul Hazirah" });
-  }
-  TOP.forEach(([n, students, revenue]) => S.clubs.filter((c) => c.name == n).slice(-1).forEach((c) => Object.assign(c, { students, revenue })));
-  // Keep the prototype's totals: spread what is left over the other clubs.
-  for (const [k, all] of [["students", 8420], ["revenue", 104320]]) {
-    const fixed = S.clubs.filter((c) => c.pic && k == "students" || TOP.some((t) => t[0] == c.name && c[k] > 1000 / (k == "students" ? 8 : 1)));
-    const rest = S.clubs.filter((c) => !fixed.includes(c)), left = all - sum(fixed, k);
-    rest.forEach((c, i) => (c[k] = Math.floor(left / rest.length) + (i < left % rest.length ? 1 : 0)));
-  }
-  S.v = 2;
-}
-
+// made-up sample number unless one was typed in; kept out of c.phone so WhatsApp never messages it
+const phoneOf = (c) => c.phone || "012-000 " + c.id.slice(4);
 const clubInfo = (c) => {
-  const s = SUBS.find((x) => x[0] == c.name) || [];
-  return `<div class="info">${[["Contact person", c.pic || "Sample contact"], ["Phone", "012-345 6789 (sample)"], ["Email", "club@example.com"], ["State", c.state || "—"], ["Students", c.students], ["Plan", "Basic (sample)"], ["Subscription", s[1] || "—"], ["Expiry date", s[2] || "—"]].map(([k, v]) => `<p><span>${k}</span>${esc(v)}</p>`).join("")}</div>`;
+  return `<div class="info">${[["Club owner", c.pic || "—"], ["Phone", phoneOf(c)], ["Email", "club@example.com"], ["State", c.state || "—"], ["Students", c.students], ["Plan", "Basic (sample)"], ["Subscription", c.sub || "—"], ["Expiry date", c.expiry ? fmt(c.expiry) : "—"]].map(([k, v]) => `<p><span>${k}</span>${esc(v)}</p>`).join("")}</div>`;
 };
 function comments(c) {
   c.notes = c.notes.map((n) => (typeof n == "string" ? { who: "SH", at: "", text: n } : n));
@@ -112,7 +161,7 @@ Object.assign(A, {
     a.click();
   },
   addclub: () =>
-    modal("Add Club", inp("name", "Club name") + pick("sport", "Segment", SPORTS) + inp("pic", "Contact person") + inp("state", "State"), (f) => {
+    modal("Add Club", inp("name", "Club name") + pick("sport", "Martial art", SPORTS) + inp("pic", "Club owner") + inp("phone", "Phone number") + inp("state", "State"), (f) => {
       if (S.clubs.some((c) => c.name == f.name)) return toast("That club already exists");
       const id = "CLB-" + (Math.max(...S.clubs.map((c) => +c.id.slice(4))) + 1).toString().padStart(4, "0");
       S.clubs.unshift({ ...f, id, staff: S.staff[0], stage: 0, health: 0, students: 0, downloads: 0, revenue: 0, fpx: 0, done: [], log: [{ d: TODAY, x: "Club registered via website" }], notes: [], moves: [], task: null });
@@ -175,21 +224,31 @@ const pstat = (c) =>
     : c.stage == 2 ? (c.training ? STEPS[4] : STEPS[3])
     : c.stage < 8 ? STEPS[5] : STEPS[6];
 
-function clubList(q) {
-  const all = filtered(), a = all.filter((c) => !q || pstat(c) == q);
+// Handles are made-up samples. They show once the onboarding checklist step is done.
+function socialList() {
+  const has = (c, stage, name) => c.stage > stage || (c.stage == stage && ticked(c, name));
+  const rows = filtered().map((c) => {
+    const handle = "demo_" + c.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const social = has(c, 2, "Collect Club Social Media Information") ? esc("@" + handle) : "—";
+    return [c.code || c.id, esc(c.name), social, social, social, has(c, 1, "WhatsApp Group Created") ? esc(c.name + " x D-Clix") : "Not created"];
+  });
+  return `<div class="box"><p class="row"><input data-f="q" placeholder="Search club name" value="${esc(ui.q)}"></p>${list(["Club code", "Club name", "Instagram", "Facebook", "TikTok", "WhatsApp group"], rows)}</div>`;
+}
+
+function clubList() {
+  const a = filtered();
   return (
-    (q ? "" : cards([["Total clubs", S.clubs.length], ["Active clubs", S.clubs.filter((c) => c.stage == 8).length], ["Not yet active", S.clubs.filter((c) => c.stage < 8).length], ["Active subscriptions", 98], ["Expiring (30 days)", 12]])) +
-    `<p class="row">${["", ...QUEUES].map((t) => btn(`${t || "All"} (${all.filter((c) => !t || pstat(c) == t).length})`, "go", t || "Clubs", q == t ? "pri" : "")).join("")}</p>` +
+    cards([["Total clubs", S.clubs.length], ["Active clubs", S.clubs.filter((c) => c.stage == 8).length], ["Not yet active", S.clubs.filter((c) => c.stage < 8).length], ["Active subscriptions", S.clubs.filter((c) => c.sub).length], ["Expiring (30 days)", S.clubs.filter((c) => c.expiry && c.expiry <= day(TODAY, 30)).length]]) +
     `<div class="box"><p class="row"><input data-f="q" placeholder="Search club name" value="${esc(ui.q)}">${btn("Export CSV", "csv")}</p>` +
-    list(["#", "Club Name", "Martial art", "Status", "Current owner", "Next action", "Due date"],
-      a.map((c, i) => [i + 1, esc(c.name), c.sport, `<span class="b">${pstat(c)}</span>`, c.stage < 2 && pstat(c) != STEPS[2] ? "CS Team" : "Onboarding Team", c.task ? esc(c.task.title) : "None", c.task ? fmt(c.task.due) : "-"])) +
+    list(["#", "Club Name", "Martial art", "Status", "Current owner", "Phone number", "Club owner"],
+      a.map((c, i) => [i + 1, esc(c.name), c.sport, `<span class="b">${pstat(c)}</span>`, c.stage < 2 && pstat(c) != STEPS[2] ? "CS Team" : "Onboarding Team", esc(phoneOf(c)), esc(c.pic || "—")])) +
     "</div>"
   );
 }
 
 function clubPage() {
   const c = club(ui.sel), at = STEPS.indexOf(pstat(c)), items = CHECKS[c.stage];
-  const next = items.find((t, i) => !c.done.includes(i));
+  const next = items.find((t, i) => !c.done.includes(i) && (c.stage < 4 || csEntry(c, i).s != "Not Required"));
 
   const history = (l) => l.slice().reverse().map((h) => `<p><small class="empty">${h.d}</small><br>${esc(h.x)}</p>`).join("");
   const steps = `<div class="box track"><ol>${STEPS.map((n, i) => `<li class="${i < at || at == 6 ? "done" : i == at ? "now" : "todo"}"><button><i>${i < at || at == 6 ? "✓" : i + 1}</i><span>${n}</span></button></li>`).join("")}</ol></div>`;
@@ -197,7 +256,7 @@ function clubPage() {
     () => two(
       card("Club Information", clubInfo(c)),
       card(STAGES[c.stage] + " Checklist", c.stage == 3 ? completed(c) : checklist(c)),
-      card("Pending Action", `<p><b>${next || "All tasks completed"}</b></p><p>Assigned to ${esc(c.staff)}<br>Due ${c.task ? fmt(c.task.due) : "-"}</p>${c.stage == 0 ? btn("Assign staff", "assign", c.id, "pri") : c.stage > 2 && c.stage < 8 ? btn("Move to next stage", "advance", c.id, "pri") : ""}<h4>Remarks / Activity Log</h4>${history(c.log.slice(-4))}`),
+      card("Pending Action", `<p><b>${next || "All tasks completed"}</b></p><p>Assigned to ${esc(c.staff)}<br>Due ${c.task ? fmt(c.task.due) : "-"}</p>${c.stage == 0 ? btn("Assign staff", "assign", c.id, "pri") : (c.stage > 2 && c.stage < 8) || (c.stage && c.stage < 3 && !next) ? btn("Move to next stage", "advance", c.id, "pri") : ""}<h4>Remarks / Activity Log</h4>${history(c.log.slice(-4))}`),
     ),
     () => card("Comments", `<p>${btn("+ Add comment", "note", c.id, "pri")}</p>${comments(c)}`),
     () => card("History", history(c.log) || "<p>No history yet.</p>"),
@@ -205,21 +264,126 @@ function clubPage() {
   if (ui.tab > 2) ui.tab = 0;
   return `<p>${btn("‹ Back to Club List", "go", "Clubs")}</p><h3>${esc(c.name)} <span class="b">${pstat(c)}</span></h3><p class="empty">${c.sport} | ${esc(c.state || "—")} | ${c.code || c.id}</p>${steps}<p class="row">${["Overview", "Comment", "History"].map((t, i) => btn(t, "tab", i, ui.tab == i ? "pri" : "")).join("")}</p>${body[ui.tab]()}`;
 }
-PAGES.Clubs = () => clubList("");
-QUEUES.forEach((q) => (PAGES[q] = () => clubList(q)));
+PAGES.Clubs = clubList;
+PAGES["Social Media"] = socialList;
 PAGES.Club = clubPage;
 A.clubpage = (id) => { ui.sel = id; ui.view = "Club"; ui.tab = 0; };
 
+// Sample wording for the messages named in the onboarding checklist
+const TEMPLATES = [
+  ["Training time", "Hi [Club name], we would like to schedule your D-Clix training. Are you available on [date] at [time]?"],
+  ["Student data information", "Hi [Club name], please send us your student list in Excel or CSV format so we can prepare your account."],
+  ["Basic setup information", "Hi [Club name], please share your grading levels, class schedule, fees and who needs access to the system."],
+  ["Registration link", "Hi [Club name], here is the D-Clix registration link for your students: [link]"],
+];
+// Templates live in S, so they are saved, backed up and reset with the rest of the data
+function templates(view = ui.view) {
+  S.tpl ||= {
+    WhatsApp: TEMPLATES.map(([title, text]) => ({ title, text })),
+    Email: TEMPLATES.map(([title, text]) => ({
+      title,
+      subject: "D-Clix " + title.toLowerCase(),
+      text: `Dear [Club name],\n\n${text.replace(/^Hi \[Club name\], (.)/, (m, c) => c.toUpperCase())}\n\nThank you,\nD-Clix Customer Success Team`,
+    })),
+  };
+  return S.tpl[view];
+}
+PAGES.WhatsApp = PAGES.Email = () =>
+  `<p>${btn("+ New template", "edittpl", "", "pri")}</p>` +
+  (templates()
+    .map((t, i) => card(esc(t.title), `${t.subject ? `<p><b>Subject:</b> ${esc(t.subject)}</p>` : ""}<p style="white-space:pre-line">${esc(t.text)}</p><p class="row">${btn("Copy message", "copytpl", i)}${btn("Edit", "edittpl", i)}${btn("Delete", "deltpl", i)}</p>`))
+    .join("") || card("No templates yet", "<p>Select + New template to create one.</p>"));
+
+A.edittpl = (i) => {
+  const list = templates(), email = ui.view == "Email", old = list[i] || {};
+  modal(
+    list[i] ? "Edit template" : "New template",
+    inp("title", "Name", "text", old.title) +
+      (email ? inp("subject", "Subject", "text", old.subject) : "") +
+      `<label>Message<textarea name="text" rows="8" style="width:100%;font:inherit" required>${esc(old.text)}</textarea></label>`,
+    (f) => {
+      if (list[i]) list[i] = f;
+      else list.push(f);
+      toast("Template saved");
+    },
+  );
+};
+A.deltpl = (i) => {
+  const list = templates();
+  modal("Delete template", `<p>Delete "${esc(list[i].title)}"? Select Save to confirm.</p>`, () => {
+    list.splice(i, 1);
+    toast("Template deleted");
+  });
+};
+A.copytpl = (i) => {
+  const t = templates()[i];
+  navigator.clipboard.writeText(t.subject ? `Subject: ${t.subject}\n\n${t.text}` : t.text).then(
+    () => toast("Message copied"),
+    () => toast("Could not copy. Select the text and copy it."),
+  );
+};
+
+// Task page. Completed tasks are read from each club's history.
+const daysLeft = (d) => Math.round((Date.parse(d) - Date.parse(TODAY)) / 864e5);
+const priority = (c) => c.task.priority || (c.health ? "High" : c.stage >= 7 ? "Low" : "Medium");
+function taskRows() {
+  const q = ui.q.toLowerCase();
+  const open = S.clubs.filter((c) => c.task).map((c) => ({ c, title: c.task.title, due: c.task.due, pri: priority(c), left: daysLeft(c.task.due) }));
+  const done = S.clubs.flatMap((c) => c.log.filter((l) => l.x.startsWith("Task completed") && l.d.slice(0, 7) == TODAY.slice(0, 7)).map((l) => ({ c, title: l.x.replace("Task completed: ", ""), due: l.d, done: true })));
+  const match = (r) => (!q || (r.c.name + " " + r.c.id).toLowerCase().includes(q)) && (ui.fs === undefined || ui.fs === "" || r.c.stage == ui.fs) && (!ui.fp || r.pri == ui.fp) && (!ui.ft || r.title == ui.ft) && (!ui.from || r.due >= ui.from) && (!ui.to || r.due <= ui.to);
+  const tabs = {
+    "My Tasks": open,
+    Overdue: open.filter((r) => stat(r.c) == "Overdue"),
+    "Due Today": open.filter((r) => stat(r.c) == "Today"),
+    Upcoming: open.filter((r) => r.left > 0 && stat(r.c) != "Overdue"),
+    Completed: done,
+  };
+  const tab = tabs[ui.tt] ? ui.tt : "My Tasks";
+  return { open, tabs, tab, rows: tabs[tab].filter(match).sort((a, b) => a.due.localeCompare(b.due)) };
+}
+const leftLabel = (r) => r.done ? "—" : stat(r.c) == "Overdue" ? `<span class="b Overdue">Overdue${r.left < 0 ? ` (${-r.left} day${r.left < -1 ? "s" : ""})` : ""}</span>` : r.left == 0 ? '<span class="b Today">Due Today</span>' : `<span class="b">${r.left} day${r.left > 1 ? "s" : ""}</span>`;
+PAGES.Task = () => {
+  const { open, tabs, tab, rows } = taskRows();
+  const pages = Math.max(1, Math.ceil(rows.length / 8));
+  ui.page = Math.min(ui.page, pages);
+  const from = (ui.page - 1) * 8;
+  const kpi = [["My Pending Tasks", open.length], ["Due Today", tabs["Due Today"].length], ["Overdue", tabs.Overdue.length], ["Due in 1–3 Days", tabs.Upcoming.filter((r) => r.left <= 3).length], ["Completed (This Month)", tabs.Completed.length]];
+  const date = (k, label) => `<label class="row">${label} <input type="date" data-f="${k}" value="${esc(ui[k] || "")}"></label>`;
+  return cards(kpi) +
+    `<p class="row">${Object.entries(tabs).map(([t, r]) => btn(`${t} (${r.length})`, "tt", t, t == tab ? "pri" : "")).join("")}</p>
+    <div class="box"><p class="row" style="flex-wrap:wrap"><input data-f="q" placeholder="Search club name or club ID..." value="${esc(ui.q)}">${sel("fs", STAGES.map((n, i) => [i, n]), "Stage: All")}${sel("fp", ["High", "Medium", "Low"], "Priority: All")}${sel("ft", [...new Set(tabs[tab].map((r) => r.title))], "Task Type: All")}${date("from", "From")}${date("to", "To")}${btn("Clear", "tclear")}${btn("Export", "texport")}${btn("+ Create Task", "newtask", "", "pri")}${tab == "Completed" ? "" : btn("Complete selected", "tdone")}</p>
+    <div style="overflow-x:auto">${table(
+      ['<input type="checkbox" aria-label="Select all" onclick="document.querySelectorAll(\'[data-pick]\').forEach((x) => (x.checked = this.checked))">', "Club Name", "Current Stage", "Task / Next Action", tab == "Completed" ? "Completed On" : "Due Date", "Days Left", "Priority", "Status", "Action"],
+      rows.slice(from, from + 8).map((r) => `<tr><td>${r.done ? "" : `<input type="checkbox" data-pick="${r.c.id}" aria-label="Select ${esc(r.c.name)}">`}<td><b>${esc(r.c.name)}</b><br><small class="empty">${r.c.id}</small><td><span class="b">${STAGES[r.c.stage]}</span><td>${esc(r.title)}<td>${fmt(r.due)}<td>${leftLabel(r)}<td>${r.pri ? `<span class="b ${r.pri == "High" ? "Overdue" : ""}">${r.pri}</span>` : "—"}<td><span class="b">${r.done ? "Completed" : "Pending"}</span><td style="white-space:nowrap">${btn("Update", "open", r.c.id, "pri")}${r.done ? "" : " " + btn("⋮", "tmore", r.c.id)}`),
+    )}</div>
+    <div class="between" style="margin-top:14px"><span>Showing ${rows.length ? from + 1 : 0} – ${Math.min(from + 8, rows.length)} of ${rows.length} tasks</span><div class="row">${btn("‹", "page", -1)}${Array.from({ length: pages }, (_, i) => btn(i + 1, "page", i + 1 - ui.page, ui.page == i + 1 ? "pri" : "")).join("")}${btn("›", "page", 1)}</div></div></div>`;
+};
+Object.assign(A, {
+  tt: (v) => ((ui.tt = v), (ui.page = 1), (ui.ft = "")),
+  tclear: () => (ui.q = ui.fs = ui.fp = ui.ft = ui.from = ui.to = ""),
+  tmore: (id) => modal(esc(club(id).name), `<p class="row">${btn("Log activity", "activity", id)}${btn("Reschedule", "resched", id)}${btn("Complete task", "finish", id)}</p>`),
+  tdone: () => {
+    const ids = [...document.querySelectorAll("[data-pick]:checked")].map((x) => x.dataset.pick);
+    if (!ids.length) return toast("Select at least one task");
+    modal("Complete tasks", `<p>Mark ${ids.length} task(s) as completed? Select Save to confirm.</p>`, () => {
+      ids.forEach((id) => club(id).task && A.finish(id));
+      toast(ids.length + " task(s) completed");
+    });
+  },
+  texport: () =>
+    download("dclix-tasks.csv", [["Club ID", "Club", "Stage", "Task", "Date", "Priority", "Status"], ...taskRows().rows.map((r) => [r.c.id, r.c.name, STAGES[r.c.stage], r.title, r.due, r.pri || "", r.done ? "Completed" : "Pending"])].map((row) => row.map((v) => `"${String(v).replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`).join(",")).join("\n")),
+});
+
 const crmRender = render;
 render = () => {
-  if (S.v != 2) merge();
-  if (S.ob != 1) {
-    S.clubs.forEach((c) => {
-      if (c.stage >= 1 && c.stage <= 3) (c.done = []), (c.dates = {});
-    });
-    S.ob = 1;
-  }
   if (BIZ.includes(ui.view)) ui.view = "Dashboard";
+  if (S.wf != 1) {
+    Object.assign(S.set.sla, { 4: 3, 5: 14, 6: 30, 7: 5, 8: 30 }); // SLAs from the workflow
+    S.wf = 1;
+  }
+  if (ui.view == "Template") ui.view = "WhatsApp";
+  if (QUEUES.includes(ui.view)) ui.view = "Clubs"; // removed pages a browser may still remember
+  loadChecks();
   crmRender();
   const v = ui.view, main = $("main");
   let head = main.querySelector("header");
@@ -230,10 +394,11 @@ render = () => {
   const clubs = $('nav [data-v="Clubs"]');
   $("nav").insertAdjacentHTML("beforeend", `<div class="userbar">${btn('<span class="avatar">SH</span><span><b>SH</b><small>Demo account</small></span>', "profile", "", "me")}${btn("Log out", "logout", "", "out")}</div>`);
   // Clubs is a dropdown, like Onboarding
-  const subs = [["Club List", "Clubs"], ...QUEUES.map((q) => [q, q])];
+  const subs = [["Club List", "Clubs"], ["Social Media", "Social Media"]];
   clubs.outerHTML =
     btn(`${ic("bank")}Clubs<span class="ch">${ui.open.Clubs ? "⌃" : "⌄"}</span>`, "group", "Clubs") +
     (ui.open.Clubs ? subs.map(([t, go]) => btn(t, "go", go, "sub" + (v == go ? " on" : ""))).join("") : "");
+  if (v == "Settings") main.insertAdjacentHTML("beforeend", checklistEditor());
   if (v == "Club") head.querySelector("h2").textContent = "Clubs";
   gate();
 };

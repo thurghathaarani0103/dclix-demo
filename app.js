@@ -1,5 +1,5 @@
 const $ = (q) => document.querySelector(q),
-  KEY = "dclix-crm-v5",
+  KEY = "dclix-crm-v6",
   TODAY = new Date().toLocaleDateString("en-CA"); // local date as YYYY-MM-DD
 const STAGES = [
   "Sales Win",
@@ -47,186 +47,91 @@ const NEXT = [
 ];
 const HEALTH = ["Healthy", "Monitor", "At Risk"],
   HC = ["#16a34a", "#eab308", "#e11d48"],
-  SPORTS = ["Silat", "Taekwondo", "Karate", "Hockey", "Martial Arts"],
+  SPORTS = ["Silat", "Taekwondo", "Karate", "Hockey", "Martial Arts", "Wushu", "Muay Thai", "Judo"],
   TYPES = ["Call", "WhatsApp", "Email", "Meeting"];
 const day = (d, n) =>
   new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+// Demo clubs, 3 per stage. name|sport|state|contact|students|ticked|due in days|health
+const DEMO = `Tiger Silat Academy|Silat|Johor|Hafiz bin Omar|20|0||0
+Harimau Muay Thai|Muay Thai|Kedah|Ravi a/l Kumar|28|0||0
+Rising Taekwondo Academy|Taekwondo|Selangor|Nur Aina|45|0||0
+Iron Hockey Club|Hockey|Perak|Daniel Raj|32|0|0|0
+ABC Taekwondo Club|Taekwondo|Selangor|Ali bin Ahmad|50|1|2|0
+Satria Karate Club|Karate|Perak|Lim Wei Jie|35|3|-2|1
+Dragon Wushu Centre|Wushu|Penang|Tan Mei Ling|42|0|3|0
+Phoenix Martial Arts|Martial Arts|Melaka|Kumaran Nair|38|2|0|1
+Heritage Silat Academy|Silat|Kelantan|Wan Azlan|64|3|1|0
+Summit Karate Dojo|Karate|Sabah|Grace Wong|55|0|0|0
+Jaguh Silat Club|Silat|Selangor|Faizal Hassan|72|0|2|0
+Penang Tigers Hockey|Hockey|Penang|Arvind Singh|48|0|4|1
+Cahaya Taekwondo Club|Taekwondo|Johor|Siti Hajar|80|3|0|0
+Borneo Karate Academy|Karate|Sarawak|Jason Lau|66|2|-3|1
+Perwira Silat Gayong|Silat|Pahang|Azman Yusof|90|1|5|0
+Lion Wushu Academy|Wushu|Perak|Chong Kah Yee|74|2|1|0
+Titan Muay Thai Gym|Muay Thai|Selangor|Hariz Iskandar|58|1|-4|2
+Sakura Judo Dojo|Judo|Kuala Lumpur|Kenji Lim|62|2|3|0
+Storm Hockey Academy|Hockey|Selangor|Vikram Das|410|3|0|0
+Elite Taekwondo Club|Taekwondo|Johor|Park Min Ho|320|2|1|0
+Warrior Martial Arts|Martial Arts|Penang|Shalini Devi|286|1|-1|2
+Dynamic Silat Club|Silat|Negeri Sembilan|Rosli Ahmad|198|2|3|0
+Northern Karate Club|Karate|Kedah|Teoh Jun Hao|176|1|5|1
+Gemilang Hockey Club|Hockey|Melaka|Nadia Zainal|120|2|-2|1
+Elite Judo Club|Judo|Melaka|Siti Aminah|160|3||0
+Panthera Taekwondo|Taekwondo|Selangor|Michael Tan|145|3||0
+Mutiara Silat Academy|Silat|Terengganu|Zulkifli Omar|132|2|20|0`;
 function seed() {
-  const staff = ["Aisyah", "Syafiq", "Ranjanee"],
-    places = [
-      "Johor",
-      "Melaka",
-      "Ipoh",
-      "Penang",
-      "Kedah",
-      "Sabah",
-      "Kuching",
-      "Klang",
-      "Seremban",
-      "Kuantan",
-      "Bangi",
-      "Cheras",
-      "Muar",
-      "Taiping",
-      "Kajang",
-      "Batu Pahat",
-      "Kluang",
-      "Sintok",
-      "Gombak",
-      "Puchong",
-      "Perlis",
-      "Miri",
-      "Labuan",
-      "Kota Bharu",
-      "Dungun",
-      "Rawang",
-    ];
-  const first = [
-    "Iron Hockey Club",
-    "Rising Taekwondo Academy",
-    "Phoenix Martial Arts",
-    "Heritage Silat Academy",
-    "Summit Karate Dojo",
-  ];
-  const named = [
-    "Storm Hockey Academy",
-    "Elite Taekwondo Club",
-    "Warrior Martial Arts",
-    "Dynamic Silat Club",
-    "Northern Karate Club",
-  ];
-  const counts = [6, 12, 8, 6, 18, 16, 14, 12, 34],
-    stageOf = counts.flatMap((n, i) => Array(n).fill(i));
-  const order = [
-    ...stageOf.slice(6, 11),
-    ...stageOf.slice(0, 6),
-    ...stageOf.slice(11),
-  ];
-  const split = (t, i) => Math.floor(t / 126) + (i < t % 126 ? 1 : 0);
-  const clubs = order.map((st, i) => ({
-    id: "CLB-0" + (176 + i),
-    name:
-      first[i] ||
-      places[i % 26] +
-        " " +
-        ["Silat", "Taekwondo", "Karate"][i % 3] +
-        " Club " +
-        (Math.floor(i / 26) + 1),
-    sport: first[i]
-      ? ["Hockey", "Taekwondo", "Martial Arts", "Silat", "Karate"][i]
-      : SPORTS[[0, 1, 2][i % 3]],
-    stage: st,
-    staff: staff[[0, 1, 0, 2, 1][i] ?? i % 3],
-    health: (i * 5) % 126 < 68 ? 0 : (i * 5) % 126 < 108 ? 1 : 2,
-    students: split(8420, i),
-    downloads: split(3760, i),
-    revenue: split(104320, i),
-    fpx: 40 + ((i * 13) % 55),
-    done: [],
-    task: null,
-    log: [{ d: day(TODAY, -8), x: "Record created from D-Clix" }],
-    notes: [],
-    moves: [],
-  }));
-  let k = 0;
-  clubs.forEach((c, i) => {
-    if (i < 40)
-      c.log.push({
-        d: day(TODAY, (i % 7) - 7),
-        x: "Follow-up logged",
-        type: TYPES[i % 4],
-      });
-    const n = i < 5 ? 3 : c.stage == 4 ? 3 : i % CHECKS[c.stage].length;
-    c.done = CHECKS[c.stage].slice(0, n).map((_, j) => j);
-    if (c.stage < 8 && (i < 5 || (c.stage && k < 19))) {
-      const x = i < 5 ? i : 5 + k++;
-      c.task = {
-        title: NEXT[c.stage],
-        due:
-          i < 5
-            ? day(TODAY, [0, 1, 3, 4, 5][i])
-            : day(TODAY, x < 9 ? 0 : x < 16 ? -3 : 4 + (x % 9)),
-        status: "Pending",
-      };
+  const staff = ["Aisyah", "Syafiq", "Ranjanee"];
+  const subs = { "Storm Hockey Academy": ["Annual", "2027-11-30"], "Elite Taekwondo Club": ["Annual", "2027-11-30"], "Warrior Martial Arts": ["Monthly", "2027-01-15"] };
+  const revenue = { "Storm Hockey Academy": 12000, "Elite Taekwondo Club": 9600, "Warrior Martial Arts": 8580, "Dynamic Silat Club": 6600, "Northern Karate Club": 5760 };
+  const sessions = [];
+  const clubs = DEMO.split("\n").map((row, i) => {
+    const [name, sport, state, pic, students, ticked, due, health] = row.split("|");
+    // the list is in stage order, but Iron Hockey Club keeps the ID CLB-0176
+    const stage = Math.floor(i / 3), id = "CLB-" + String(173 + i).padStart(4, "0"), owner = staff[i % 3];
+    const paid = stage >= 4;
+    const [sub, expiry] = subs[name] || (paid ? [i % 2 ? "Monthly" : "Annual", day(TODAY, 20 + (i % 6) * 40)] : []);
+    const c = {
+      id, name, sport, state, pic, stage, staff: owner, health: +health, sub, expiry,
+      students: +students,
+      downloads: paid ? Math.round(students * 0.6) : 0,
+      revenue: paid ? revenue[name] || students * 20 : 0,
+      fpx: paid ? 55 + (i % 5) * 8 : 0,
+      done: Array.from({ length: +ticked }, (_, j) => j),
+      dates: Object.fromEntries(Array.from({ length: +ticked }, (_, j) => [j, day(TODAY, -2)])),
+      task: due === "" ? null : { title: stage == 8 ? "Subscription renewal follow-up" : NEXT[stage], due: day(TODAY, +due), status: "Pending" },
+      log: [{ d: day(TODAY, -30 + stage), x: "Club registered" }],
+      notes: [], moves: [],
+    };
+    if (stage) c.log.push({ d: day(TODAY, -10), x: "Handed over to " + owner });
+    if (stage > 1) c.log.push({ d: day(TODAY, -6), x: "Moved to " + STAGES[stage] });
+    if (paid) c.log.push({ d: day(TODAY, -(i % 5) - 1), x: "Task completed: follow-up with " + pic, type: TYPES[i % 4] });
+    if (paid) c.log.splice(-1, 0, { d: day(TODAY, -(i % 5) - 9), x: "Task created: Follow-up with " + pic });
+    if (c.task) c.log.push({ d: day(TODAY, -((i * 3) % 20) - 1), x: "Task created: " + c.task.title });
+    // Training: booked for two clubs in progress, finished for those past it
+    if (stage == 3 || (stage == 2 && +ticked >= 2)) {
+      const date = day(TODAY, stage == 3 ? -(i % 3) - 3 : (i % 3) + 1);
+      c.training = { method: "Physical Meeting", topic: "D-Clix System Training", date, start: "10:00", end: "11:00", trainer: owner, place: state + " club premises", link: "" };
+      if (stage == 3) Object.assign(c.training, { outcome: "Completed Successfully", remarks: "Staff can use the system" });
+      sessions.push({ id, date, note: c.training.topic, training: true });
+      c.log.push({ d: day(TODAY, -7), x: "Training scheduled " + date });
     }
+    return c;
   });
-  [
-    "Contact club",
-    "Arrange training",
-    "Confirm date",
-    "Contact club",
-    "Arrange training",
-  ].forEach((t, i) => (clubs[i].task.title = t));
-  const set = (i, d, st = "Pending") =>
-    (clubs[i].task = {
-      title: clubs[i].task?.title || NEXT[clubs[i].stage],
-      due: day(TODAY, d),
-      status: st,
-    });
-  [0, 1, 2, 3, 4].forEach(
-    (i) => {
-      clubs[i].dates = { 0: day(TODAY, -3), 1: day(TODAY, -3), 2: day(TODAY, -2) };
-    },
-  );
-  set(17, 6);
-  for (let i = 32; i < 50; i++) {
-    const n = i - 32;
-    clubs[i].task = null;
-    set(i, n > 4 && n < 12 ? 0 : n == 12 || n == 13 ? -2 : 2 + (n % 5));
-  }
-  [
-    ["Check system usage", 0],
-    ["Verify student registration", 1],
-    ["Follow up on FPX adoption", 0, "Overdue"],
-    ["Check feature usage (Grading)", 3],
-    ["Confirm active usage", 5],
-  ].forEach(([t, d, s], n) => {
-    const c = clubs[32 + n];
-    c.name = named[n];
-    c.sport = clubs[n].sport;
-    c.staff = clubs[n].staff;
-    c.done = [0, 1, 2];
-    c.dates = { 0: day(TODAY, -2), 1: day(TODAY, -2), 2: day(TODAY, -1) };
-    set(32 + n, d, s);
-    c.task.title = t;
-  });
-  clubs[32].task.follow = day(TODAY, 7);
+  // Iron Hockey Club first
+  clubs.unshift(...clubs.splice(3, 1));
+  const note = (name, x) => ({ x: name + x, id: clubs.find((c) => c.name == name).id, read: false });
   return {
-    csDone: 7,
+    v: 2,
     clubs,
     staff,
-    done: 28,
-    sessions: [
-      { id: clubs[18].id, date: day(TODAY, 5), note: "System training" },
-    ],
-    notes: [
-      {
-        x: "Warrior Martial Arts follow-up due soon",
-        id: clubs[34].id,
-        read: false,
-      },
-      {
-        x: "Storm Hockey Academy task due today",
-        id: clubs[32].id,
-        read: false,
-      },
-    ],
+    sessions,
+    done: clubs.filter((c) => c.stage >= 4).length,
+    csDone: clubs.filter((c) => c.stage == 8).length,
+    notes: [note("Storm Hockey Academy", " task due today"), note("Warrior Martial Arts", " follow-up is overdue")],
     synced: "Not yet synced",
-    set: {
-      theme: "light",
-      dense: false,
-      accent: "normal",
-      sla: [1, 3, 5, 2, 5, 14, 30, 7, 30],
-      auto: true,
-      remind: true,
-      reason: true,
-      assign: "Least loaded",
-      alerts: true,
-      badges: true,
-      digest: "Daily",
-    },
+    set: { theme: "light", dense: false, accent: "normal", sla: [1, 3, 5, 2, 5, 14, 30, 7, 30], auto: true, remind: true, reason: true, assign: "Least loaded", alerts: true, badges: true, digest: "Daily" },
   };
 }
 let S;
@@ -305,10 +210,13 @@ const filtered = () =>
   );
 const sum = (a, k) => a.reduce((n, c) => n + c[k], 0),
   since = () => day(TODAY, -30 * ui.range);
+const inRange = (d) => (!ui.from || d >= ui.from) && (!ui.to || d <= ui.to);
+const dates = () =>
+  [["from", "From"], ["to", "To"]].map(([k, t]) => `<label class="row">${t} <input type="date" data-f="${k}" value="${esc(ui[k] || "")}"></label>`).join("") + btn("Clear dates", "dclear");
 const acts = (a) =>
-  a.flatMap((c) => c.log.filter((l) => l.type && l.d >= since()));
+  a.flatMap((c) => c.log.filter((l) => l.type && inRange(l.d)));
 const filters = () =>
-  `<div class="row box">${sel("sport", SPORTS, "All segments")}${sel(
+  `<div class="row box">${sel("sport", SPORTS, "All martial arts")}${sel(
     "club",
     S.clubs.map((c) => [c.id, c.name]),
     "All clubs",
@@ -327,28 +235,59 @@ const perf = (a) =>
   );
 // Dashboard: CS work tracking
 function dash() {
-  const tab = ui.wt || "My Tasks";
-  const mine = S.clubs.filter((c) => !ui.staff || c.staff == ui.staff);
-  const tasks = mine.filter((c) => c.task).sort((a, b) => a.task.due.localeCompare(b.task.due));
-  const groups = {
-    Pending: (c) => c.task.due > TODAY && stat(c) != "Overdue",
-    "Due Today": (c) => stat(c) == "Today",
-    Overdue: (c) => stat(c) == "Overdue",
-  };
-  const rows = tasks.filter(groups[ui.tf] || (() => true));
-  const shown = tab == "My Tasks" ? rows.slice(0, 10) : rows;
-  const activities = mine
-    .flatMap((c) => c.log.filter((l) => l.type).map((l) => ({ ...l, c })))
-    .sort((a, b) => b.d.localeCompare(a.d))
-    .slice(0, 20);
-  return `<div class="kpis">${btn(`<b>${mine.filter((c) => c.stage == 1).length}</b>Pending Onboarding`, "go", "Pending Onboarding", "kp")}${Object.keys(groups).map((k) => btn(`<b>${tasks.filter(groups[k]).length}</b>${k}`, "tf", k, "kp " + (ui.tf == k ? "sel" : ""))).join("")}<div class="kp g"><div><b>${S.done}</b>Completed</div></div></div>
-  <div class="box"><div class="between bar2"><div class="tabs">${["My Tasks", "All Tasks", "Follow-up Activities"].map((t) => btn(t, "wt", t, tab == t ? "on" : "")).join("")}</div><div class="row">${sel("staff", S.staff, "All Staff")}${btn("+ Create Task", "newtask", "", "pri")}</div></div>${
-    tab == "Follow-up Activities"
-      ? table(["Date", "Club Name", "Type", "Outcome"], activities.map((l) => `<tr><td>${fmt(l.d)}<td>${esc(l.c.name)}<td>${l.type}<td>${esc(l.x)}`))
-      : table(["Club Name", "Task / Next Action", "Assigned To", "Due Date", "Status", "Priority", "SLA", "Actions"], shown.map((c) => `<tr><td>${btn(esc(c.name), "open", c.id, "link")}<td>${esc(c.task.title)}<td>${esc(c.staff)}<td>${fmt(c.task.due)}<td>${badge(stat(c))}<td>${c.task.priority || "Medium"}<td>${slaStatus(c)}<td>${btn("Log activity", "activity", c.id)} ${btn("Reschedule", "resched", c.id)} ${btn("Complete", "finish", c.id)}`)) + `<p>Showing ${shown.length} of ${rows.length} tasks</p>`
-  }</div>
-  <div class="box"><h3>Staff workload and task progress</h3>${perf(mine)}</div>`;
+  const month = ui.month || TODAY.slice(0, 7), total = S.clubs.length;
+  const at = (from, to) => S.clubs.filter((c) => c.stage >= from && c.stage <= to).length;
+  const pct = (n, of) => Math.round((n / (of || 1)) * 100);
+  const logs = S.clubs.flatMap((c) => c.log.map((l) => ({ ...l, c })));
+  const inMonth = logs.filter((l) => l.d.slice(0, 7) == month);
+  const completed = inMonth.filter((l) => l.x.startsWith("Task completed")),
+    created = inMonth.filter((l) => l.x.startsWith("Task created"));
+  const tasks = S.clubs.filter((c) => c.task);
+  const groups = [["Pending", (c) => c.task.due > TODAY && stat(c) != "Overdue"], ["Due Today", (c) => stat(c) == "Today"], ["Overdue", (c) => stat(c) == "Overdue"]];
+
+  const kpis = [["bank", "Total Clubs", total, "All stages"], ["clip", "Onboarding Clubs", at(1, 3), "Pending, In Progress, Completed"], ["people", "Customer Success Clubs", at(4, 7), "Initial Follow-up to Engagement & Support"], ["cup", "Active Clubs", at(8, 8), "Reached the final stage"]]
+    .map(([icon, name, n, note], i) => `<div class="d-kpi c${i}">${ic(icon, 34)}<div><b>${n}</b>${name}<small>${note}</small></div></div>`).join("");
+
+  const icons = ["hand", "clip", "screen", "ok", "head", "screen", "chart", "head", "cup"];
+  const byPct = ui.jm == "pct";
+  const journey = STAGES.map((n, i) => {
+    const count = at(i, i), share = pct(count, total) + "%";
+    return btn(`${ic(icons[i], 28)}<span>${i ? n : "Sales Won"}</span><b>${byPct ? share : count}</b><small>(${byPct ? count + " clubs" : share})</small>`, "go", i ? n : "Sales Handover", `d-step c${i == 8 ? 3 : i > 3 && i < 7 ? 2 : 0}`);
+  }).join("");
+
+  const summary = [...groups.map(([n, f]) => [n, tasks.filter(f).length]), ["Completed", completed.length]]
+    .map(([n, v], i) => btn(`<b>${v}</b>${n}`, "tf", n, `d-sum c${[0, 2, 1, 3][i]}`)).join("");
+
+  // Running totals for each day of the chosen month, up to today
+  const [y, m] = month.split("-").map(Number);
+  const days = month == TODAY.slice(0, 7) ? +TODAY.slice(8) : new Date(y, m, 0).getDate();
+  const running = (list) => Array.from({ length: days }, (_, d) => list.filter((l) => +l.d.slice(8) <= d + 1).length);
+  const series = [[running(completed), "var(--ac)"], [running(created), "#2563eb"]];
+  const max = Math.max(1, ...series.flatMap(([v]) => v));
+  const px = (d) => 30 + (d * 350) / Math.max(1, days - 1), py = (v) => 130 - (v / max) * 115;
+  const chart = `<svg viewBox="0 0 410 150" width="100%" role="img" aria-label="Tasks completed and created">${[0, 0.5, 1].map((f) => `<line x1="30" x2="380" y1="${py(max * f)}" y2="${py(max * f)}" stroke="var(--l)"/><text x="4" y="${py(max * f) + 4}" font-size="10" fill="var(--m)">${Math.round(max * f)}</text>`).join("")}${series.map(([v, colour]) => `<polyline points="${v.map((n, d) => px(d) + "," + py(n)).join(" ")}" fill="none" stroke="${colour}" stroke-width="2.5"/><text x="385" y="${py(v.at(-1) || 0) + 4}" font-size="11" font-weight="700" fill="${colour}">${v.at(-1) || 0}</text>`).join("")}${[1, Math.ceil(days / 2), days].map((d) => `<text x="${px(d - 1)}" y="147" font-size="10" text-anchor="middle" fill="var(--m)">${d}</text>`).join("")}</svg>`;
+
+  const staffRows = S.staff.map((name) => {
+    const open = tasks.filter((c) => c.staff == name), done = completed.filter((l) => l.c.staff == name).length;
+    const assigned = open.length + done, rate = pct(done, assigned);
+    return `<tr><td><span class="d-av">${esc(name.slice(0, 2).toUpperCase())}</span> ${esc(name)}<td>${assigned}${groups.map(([, f]) => `<td>${open.filter(f).length}`).join("")}<td>${done}<td>${rate}%<div class="bar"><i style="width:${rate}%"></i></div>`;
+  });
+
+  const recent = recentActivities().slice(0, 4).map(activityRow).join("");
+  return `<p class="row"><label class="row">Month <input type="month" data-f="month" value="${month}"></label></p>
+  <div class="d-kpis">${kpis}</div>
+  <div class="box"><div class="between"><h3>Club Journey <span class="b">Total ${total} Clubs</span></h3><div class="seg">${btn("# Clubs", "jm", "n", byPct ? "" : "on")}${btn("% of Total", "jm", "pct", byPct ? "on" : "")}</div></div><div class="d-journey">${journey}</div></div>
+  <div class="d-two"><div class="box"><h3>Staff Task Summary</h3><p class="empty">All tasks across onboarding and customer success.</p><div class="d-sums">${summary}</div></div>
+  <div class="box"><h3>Task Trend</h3><p class="empty"><span style="color:var(--ac)">● Completed</span> &nbsp; <span style="color:#2563eb">● Created</span></p>${chart}</div></div>
+  <div class="d-two"><div class="box"><div class="between"><h3>Staff Performance</h3>${btn("View Details →", "go", "Reports")}</div><div style="overflow-x:auto">${table(["Staff", "Assigned", "Pending", "Due Today", "Overdue", "Completed", "Completion"], staffRows)}</div></div>
+  <div class="box"><div class="between"><h3>Recent Activities</h3>${btn("View All →", "activities")}</div>${recent || '<p class="empty">No activities yet.</p>'}</div></div>`;
 }
+const recentActivities = () =>
+  S.clubs
+    .flatMap((c) => c.log.filter((l) => !/^(Task created|Club registered|Checked|Unchecked)/.test(l.x)).map((l) => ({ ...l, c })))
+    .sort((a, b) => b.d.localeCompare(a.d));
+const activityRow = (l) =>
+  `<div class="d-act"><div><b>${esc(l.type ? l.type + ": " + l.x : l.x)}</b><small class="empty">${esc(l.c.name)} by ${esc(l.c.staff)}</small></div><small>${l.d == TODAY ? "Today" : fmt(l.d)}</small></div>`;
 // Data dashboard: not shown yet
 function dataDash() {
   const a = filtered(),
@@ -430,18 +369,18 @@ const stepper = (s, c) => {
   }).join("")}</ol></div>`;
 };
 const checklist = (c) =>
-  CHECKS[c.stage]
+  c.stage >= 4 ? csChecklist(c) : CHECKS[c.stage]
     .map((x, i) => {
       const on = c.done.includes(i),
         ordered = c.stage == 1 || c.stage == 2,
         locked = ordered && (on ? c.done.includes(i + 1) : i > 0 && !c.done.includes(i - 1));
-      return `<label class="chk"><input type="checkbox" data-c="${i}" ${on ? "checked" : ""} ${locked ? "disabled" : ""}><span>${x}${HINTS[x] ? `<br><small class="empty">${HINTS[x]}</small>` : ""}</span>${on ? `<em>✓ ${fmt(c.dates?.[i] || day(TODAY, -3))}</em>${btn("Remark", "remark", i)}` : "<i>–</i>"}</label>`;
+      return `<label class="chk"><input type="checkbox" data-c="${i}" ${on ? "checked" : ""} ${locked ? "disabled" : ""}><span>${x}${hintOf(c.stage, i) ? `<br><small class="empty">${hintOf(c.stage, i)}</small>` : ""}</span>${on ? `<em>✓ ${fmt(c.dates?.[i] || day(TODAY, -3))}</em>${btn("Remark", "remark", i)}` : "<i>–</i>"}</label>`;
     })
     .join("");
 const completed = () => `<h4>Onboarding Completed</h4>`;
 function inspector(c) {
   const list = CHECKS[c.stage],
-    pc = Math.round((c.done.length / list.length) * 100),
+    pc = Math.round((c.done.length / (csTotal(c) || 1)) * 100),
     cs = c.stage >= 4;
   const tabs = [
     cs ? "CS Checklist" : "Onboarding Checklist",
@@ -455,7 +394,7 @@ function inspector(c) {
   const body = [
     c.stage == 3
       ? completed(c)
-      : `<p class="between"><b>${c.stage == 4 ? "Initial Follow-up Checklist" : STAGES[c.stage] + " Checklist"}</b><b>${c.done.length} / ${list.length} Completed</b></p><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${pc}%"></i></div><b>${pc}%</b></div>${checklist(c)}`,
+      : `<p class="between"><b>${c.stage == 4 ? "Initial Follow-up Checklist" : STAGES[c.stage] + " Checklist"}</b><b>${c.done.length} / ${csTotal(c)} Completed</b></p><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${pc}%"></i></div><b>${pc}%</b></div>${checklist(c)}`,
     typeof trainingTab == "function" ? trainingTab(c) : "",
     `<p>${btn("+ Add comment", "note", c.id, "pri")}</p>${comments(c)}`,
     (c.task
@@ -466,15 +405,17 @@ function inspector(c) {
         .reverse()
         .map((l) => `<p><small class="empty">${fmt(l.d)}</small><br>${l.type ? l.type + ": " : ""}${esc(l.x)}</p>`)
         .join("") || "<p>No history yet.</p>"),
-    `<div class="info"><p><span>Segment</span>${c.sport}</p><p><span>Assigned to</span>${esc(c.staff)}</p><p><span>Health</span>${HEALTH[c.health]}</p></div>${clubInfo(c)}<h4>Reschedule history</h4>${c.moves.map((m) => `<p>${m.from} to ${m.to}: ${esc(m.why)}</p>`).join("") || "<p>None.</p>"}`,
+    `<div class="info"><p><span>Martial art</span>${c.sport}</p><p><span>Assigned to</span>${esc(c.staff)}</p><p><span>Health</span>${HEALTH[c.health]}</p></div>${clubInfo(c)}<h4>Reschedule history</h4>${c.moves.map((m) => `<p>${m.from} to ${m.to}: ${esc(m.why)}</p>`).join("") || "<p>None.</p>"}`,
     `<div class="info"><p><span>Students</span>${c.students}</p><p><span>App downloads</span>${c.downloads}</p><p><span>Revenue</span>RM ${c.revenue}</p><p><span>FPX share</span>${c.fpx}%</p></div>`,
   ][ui.tab];
   // Stages 1 and 2 move on by themselves when the checklist is finished
   const main =
-    c.stage == 3
+    (c.stage == 1 || c.stage == 2) && c.done.length >= list.length
+      ? "Move to next stage"
+      : c.stage == 3
       ? "Hand over to Customer Success"
       : c.stage > 3 && c.stage < 8
-        ? "Update Progress"
+        ? "Move to next stage"
         : "";
   return `<div class="box"><div class="between"><div class="row"><span class="tile">${ic("bank", 30)}</span><div><h3>${esc(c.name)}</h3>Club ID: ${c.code || c.id}</div></div></div><div class="tabs">${tabs.map((t, i) => btn(t, "tab", i, ui.tab == i ? "on" : "")).join("")}</div>${body}
  ${cs && c.task ? `<div class="next"><div class="row">${ic("cal", 28)}<div>Next Follow-up<br><b>${fmt(c.task.follow || c.task.due)}</b></div></div><div class="row">${ic("ok", 28)}<div>Next Action<br><b>${c.stage == 4 && c.code ? "Check system usage & feature adoption" : esc(c.task.title)}</b></div></div></div>` : ""}
@@ -482,7 +423,7 @@ function inspector(c) {
 }
 // Training Schedule: sessions grouped by when they happen, soonest first
 function schedule() {
-  const all = S.sessions.map((x, j) => ({ ...x, j })).sort((a, b) => a.date.localeCompare(b.date));
+  const all = S.sessions.map((x, j) => ({ ...x, j })).filter((x) => inRange(x.date)).sort((a, b) => a.date.localeCompare(b.date));
   const row = (x) => {
     const c = club(x.id), t = x.training && c?.training, d = new Date(x.date);
     const part = (o) => d.toLocaleDateString("en-GB", o);
@@ -494,12 +435,12 @@ function schedule() {
     ["Coming up", all.filter((x) => x.date > TODAY)],
     ["Past", all.filter((x) => x.date < TODAY).reverse()],
   ].filter((g) => g[1].length);
-  return `<div class="box sched"><div class="between"><b>${all.length} training session${all.length == 1 ? "" : "s"}</b>${btn("+ Add session", "session", "", "pri")}</div>${groups.map(([n, l]) => `<h4>${n} (${l.length})</h4><ul>${l.map(row).join("")}</ul>`).join("") || '<p class="empty">No sessions yet. Select Add session to book one.</p>'}</div>`;
+  return `<div class="box sched"><div class="between"><b>${all.length} training session${all.length == 1 ? "" : "s"}</b><div class="row" style="flex-wrap:wrap">${dates()}${btn("+ Add session", "session", "", "pri")}</div></div>${groups.map(([n, l]) => `<h4>${n} (${l.length})</h4><ul>${l.map(row).join("")}</ul>`).join("") || '<p class="empty">No sessions to show. Clear the dates or select Add session.</p>'}</div>`;
 }
 function stageView(s) {
   const all = S.clubs.filter((c) => c.stage == s),
     a = filtered().filter(
-      (c) => c.stage == s && (!ui.status || stat(c) == ui.status || (ui.status == "Pending" && stat(c) == "Today")),
+      (c) => c.stage == s && (!ui.status || stat(c) == ui.status || (ui.status == "Pending" && stat(c) == "Today")) && (!(ui.from || ui.to) || (c.task && inRange(c.task.due))),
     ),
     size = S.set.dense ? 15 : 10,
     pages = Math.max(1, Math.ceil(a.length / size)),
@@ -522,7 +463,7 @@ function stageView(s) {
     ...(s == 4 ? [[S.csDone, "Completed (This Month)", "check", "g"]] : []),
   ];
   return (
-    `<div class="box"><div class="kpis">${kpi.map((k) => `<div class="kp ${k[3]}">${ic(k[2], 30)}<div><b>${k[0]}</b>${k[1]}</div></div>`).join("")}</div><div class="fil"><input data-f="q" placeholder="Search club name..." value="${esc(ui.q)}">${sel("staff", S.staff, "All Staff")}${sel("status", ["Pending", "Today", "Overdue"], "All Status")}</div>
+    `<div class="box"><div class="kpis">${kpi.map((k) => `<div class="kp ${k[3]}">${ic(k[2], 30)}<div><b>${k[0]}</b>${k[1]}</div></div>`).join("")}</div><div class="fil"><input data-f="q" placeholder="Search club name..." value="${esc(ui.q)}">${sel("staff", S.staff, "All Staff")}${sel("status", ["Pending", "Today", "Overdue"], "All Status")}${dates()}</div>
  ${table(
    [
      
@@ -565,7 +506,7 @@ function reports() {
     pct = (n, of) => Math.round((n / (of || 1)) * 100) + "%",
     at = (i) => S.clubs.filter((c) => c.stage == i).length,
     log = acts(S.clubs).filter((l) => TYPES.includes(l.type)),
-    period = { 6: "last 6 months", 3: "last 3 months", 1: "last 30 days" }[ui.range],
+    period = ui.from || ui.to ? `period from ${ui.from ? fmt(ui.from) : "the start"} to ${ui.to ? fmt(ui.to) : "today"}` : "system so far",
     bar = (n, of) => `<div class="bar"><i style="width:${pct(n, of)}"></i></div>`,
     sec = (title, note, head, rows) =>
       `<div class="box"><h3>${title}</h3><p class="empty">${note}</p>${table(head, rows)}</div>`,
@@ -575,7 +516,7 @@ function reports() {
       ["Tasks on time", pct(t.length - late(t), t.length), `${t.length - late(t)} of ${t.length} open tasks`],
       ["Overdue tasks", late(t), "Need action now"],
     ];
-  return `<div class="report"><p class="row">${btn("Export club list (CSV)", "csv")}${btn("Print / Save PDF", "print")}</p><div class="kpis">${kpi.map((k) => `<div class="kp"><div>${k[0]}<b>${k[1]}</b><span class="empty">${k[2]}</span></div></div>`).join("")}</div>${sec(
+  return `<div class="report"><p class="row" style="flex-wrap:wrap">${dates()}${btn("Export club list (CSV)", "csv")}${btn("Print / Save PDF", "print")}</p><div class="kpis">${kpi.map((k) => `<div class="kp"><div>${k[0]}<b>${k[1]}</b><span class="empty">${k[2]}</span></div></div>`).join("")}</div>${sec(
     "1. Club pipeline",
     "Where clubs are today, and how many have got at least this far.",
     ["Stage", "In this stage now", "Reached this stage", "% of all clubs", ""],
@@ -596,7 +537,7 @@ function reports() {
     ],
   )}${sec(
     "3. Club activities",
-    `Contacts logged in the ${period}.`,
+    ui.from || ui.to ? `Contacts logged in the ${period}.` : "All contacts logged.",
     ["Type", "Count", "Share"],
     [
       ...TYPES.map((x) => {
@@ -671,6 +612,8 @@ function render() {
   document.body.className = x.dense ? "dense" : "";
   const NI = {
     Dashboard: "home",
+    Task: "ok",
+    Template: "hand",
     Clubs: "bank",
     Reports: "chart",
     Settings: "gear",
@@ -692,7 +635,7 @@ function render() {
       n,
     ) + (ui.open[n] ? kids.map((k) => item(k, "sub")).join("") : "");
   $("nav").innerHTML =
-    `<div class="brand"><img src="logo.png" alt=""><div><b>D-Clix</b><small>Club Management</small></div></div>${item("Dashboard")}${group("Sales Handover", ["Sales Handover"])}${group("Onboarding", [STAGES[1], STAGES[2], "Training Schedule", STAGES[3]])}${group("Customer Success", STAGES.slice(4))}${item("Clubs")}${item("Reports")}${item("Settings")}`;
+    `<div class="brand"><img src="logo.png" alt=""><div><b>D-Clix</b><small>Club Management</small></div></div>${item("Dashboard")}${item("Task")}${group("Onboarding", ["Sales Handover", STAGES[1], STAGES[2], "Training Schedule", STAGES[3]])}${group("Customer Success", STAGES.slice(4))}${item("Clubs")}${group("Template", ["WhatsApp", "Email"])}${item("Reports")}${item("Settings")}`;
   const v = ui.view,
     i = STAGES.indexOf(v),
     unread = x.alerts
@@ -700,12 +643,12 @@ function render() {
         (x.remind ? S.clubs.filter((c) => stat(c) == "Overdue").length : 0)
       : 0;
   let body =
-    v == "Dashboard"
+    v == "Dashboard" || v == "Task"
       ? dash()
       : v == "Sales Handover"
         ? stepper(0) +
           `<div class="box">${table(
-            ["Won deal", "Segment", "Action"],
+            ["Won deal", "Martial art", "Action"],
             S.clubs
               .filter((c) => !c.stage)
               .map(
@@ -723,14 +666,7 @@ function render() {
                 ? reports()
                 : settings();
   $("main").innerHTML =
-    `<header><div class="title">${i > 0 ? `<div class="crumb">${i < 4 ? "Onboarding" : "‹ Customer Success"} › ${v}</div>` : ""}<h2>${v}</h2>${i == 1 ? "Clubs won by Sales, pending preparation and onboarding." : i == 4 ? "Follow up with clubs after onboarding to ensure successful adoption." : ""}</div>${v != "Reports" ? "" : sel(
-      "range",
-      [
-        ["6", "Last 6 months"],
-        ["3", "Last 3 months"],
-        ["1", "Last 30 days"],
-      ],
-    )}<div class="seg" role="group" aria-label="Theme">${["light","dark","system"].map(t=>btn(t[0].toUpperCase()+t.slice(1),"setTheme",t,S.set.theme==t?"on":"")).join("")}</div>${btn("Alerts <sup>"+unread+"</sup>","bell")}</header>${body}`;
+    `<header><div class="title">${i > 0 ? `<div class="crumb">${i < 4 ? "Onboarding" : "‹ Customer Success"} › ${v}</div>` : ""}<h2>${v}</h2>${i == 1 ? "Clubs won by Sales, pending preparation and onboarding." : i == 4 ? "Follow up with clubs after onboarding to ensure successful adoption." : ""}</div><div class="seg" role="group" aria-label="Theme">${["light","dark","system"].map(t=>btn(t[0].toUpperCase()+t.slice(1),"setTheme",t,S.set.theme==t?"on":"")).join("")}</div>${btn("Alerts <sup>"+unread+"</sup>","bell")}</header>${body}`;
   save();
 }
 function modal(title, html, ok) {
@@ -774,28 +710,37 @@ const workday = (d, n) => {
   return d;
 };
 const slaStatus = (c) => stat(c) == "Overdue" ? "Overdue" : c.task.due <= day(TODAY, 2) ? "Due Soon" : "On Track";
-const task = (c, title, days) =>
-  (c.task = {
+const task = (c, title, days) => {
+  log(c, "Task created: " + title);
+  c.task = {
     title,
     due: c.stage == 6 ? day(TODAY, days) : workday(TODAY, days),
     status: "Pending",
-  });
+  };
+};
 function advance(c) {
   const next = c.stage + 1;
   if (c.stage == 4) S.csDone++;
   // The follow-up task made at completion carries over to Customer Success
   const keep = c.stage == 3 && c.task?.title == "Initial Follow-up";
   if (c.task && !keep) {
+    log(c, "Task completed: " + c.task.title);
     S.done++;
     c.task = null;
   }
   c.stage = next;
   c.done = [];
   c.dates = {};
+  c.cs = {};
   if (next == 3) c.completed = TODAY;
   log(c, "Moved to " + STAGES[next]);
   if (S.set.auto && !keep)
     task(c, next == 3 || next == 4 ? "Initial Follow-up" : NEXT[next], S.set.sla[next == 3 ? 4 : next]);
+  // Active Club: first check-in is 30 days after onboarding
+  if (next == 8 && c.task) {
+    const first = day(c.completed || TODAY, 30);
+    c.task.due = first > TODAY ? first : day(TODAY, 30);
+  }
   if (S.set.alerts)
     S.notes.unshift({ x: c.name + " moved to " + STAGES[next], id: c.id });
   ui.sel = c.id;
@@ -816,8 +761,13 @@ function download(name, text) {
   toast("Exported " + name);
 }
 const A = {
+  jm: (v) => (ui.jm = v),
+  activities: () => modal("Recent activities", recentActivities().slice(0, 30).map(activityRow).join("")),
   wt: (v) => (ui.wt = v),
-  tf: (v) => (ui.tf = ui.tf == v ? "" : v),
+  tf: (v) => {
+    A.go("Task");
+    ui.tt = v == "Pending" ? "My Tasks" : v;
+  },
   newtask: () => {
     const label = (c) => `${c.name} (${c.id})`;
     modal("Create Task", pick("club", "Club", S.clubs.map(label)) + pick("staff", "Assign to", S.staff) + inp("title", "Task") + pick("priority", "Priority", ["High", "Medium", "Low"], "Medium") + inp("date", "Due date", "date", day(TODAY, 3)), (f) => {
@@ -832,7 +782,7 @@ const A = {
     ui.view = v;
     ui.detail = false;
     ui.page = 1;
-    ui.q = ui.status = ui.staff = ui.sport = ui.club = ui.health = "";
+    ui.q = ui.status = ui.staff = ui.sport = ui.club = ui.health = ui.from = ui.to = "";
     ui.tab = 0;
   },
   group: (v) => (ui.open[v] = !ui.open[v]),
@@ -851,22 +801,21 @@ const A = {
     ui.tab = 0;
   },
   back: () => (ui.detail = false),
+  dclear: () => (ui.from = ui.to = ""),
   page: (v) => (ui.page = Math.max(1, ui.page + +v)),
   advance: (id) => {
-    if (club(id).stage == 7) {
-      const need = ["Consistent usage", "Student registration", "Transactions"];
-      modal("Active Club criteria", "<p>Confirm all three before marking this club Active.</p>" + need.map((x) => `<label class="chk"><input type="checkbox" required> <span>${x}</span></label>`).join(""), () => advance(club(id)));
-      return;
-    }
     const c = club(id),
       go = () => advance(c);
     if ((c.stage == 1 || c.stage == 2) && c.done.length < CHECKS[c.stage].length)
       return toast("Finish the checklist first");
-    c.done.length < CHECKS[c.stage].length && c.stage > 3
+    c.stage > 3
       ? modal(
-          "Checklist not complete",
-          `<p>${CHECKS[c.stage].length - c.done.length} items are open. Save to move on anyway.</p>`,
-          go,
+          "CS assessment",
+          `<p>${c.done.length} of ${csTotal(c)} activities completed. You can move on based on your overall assessment.</p>` + inp("a", "Assessment"),
+          (f) => {
+            log(c, "CS assessment: " + f.a);
+            advance(c);
+          },
         )
       : go();
   },
@@ -925,6 +874,8 @@ const A = {
   },
   finish: (id) => {
     const c = club(id);
+    $("dialog").close();
+    if (!c.task) return;
     log(c, "Task completed: " + c.task.title);
     c.task = null;
     S.done++;
@@ -1124,6 +1075,8 @@ document.addEventListener("change", (e) => {
   } else if (d.sla) {
     S.set.sla[d.sla] = Math.max(1, +v || 1);
     toast("SLA saved");
+  } else if (d.c && club(ui.sel).stage >= 4) {
+    setStatus(club(ui.sel), +d.c, v ? "Completed" : "Pending");
   } else if (d.c) {
     const c = club(ui.sel),
       i = +d.c;
@@ -1149,5 +1102,4 @@ document.addEventListener("change", (e) => {
   } else return;
   render();
 });
-matchMedia("(prefers-color-scheme:dark)").addEventListener("change", render);
-render();
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change", render); // business.js does the first render
